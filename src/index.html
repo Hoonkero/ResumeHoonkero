@@ -2,119 +2,101 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0c0912">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100819">
   <meta name="description" content="{{NAME}}. Веб-дизайн, инженерия, разработка и преподавание.">
   <title>{{NAME}} — резюме</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./main.js"></script>
 </head>
-<body data-page="home">
-  <a class="skip-link" href="#main">К содержанию</a>
-  <!-- SITE_HEADER -->
-  <main id="main">
-    <section class="panel hero" id="home" aria-labelledby="hero-title">
-      <div class="shell hero-layout">
-        <div class="hero-copy">
-          <p class="eyebrow">Личное резюме</p>
-          <h1 class="hero-title" id="hero-title">
-            <span>Я просто</span>
-            <span class="role-label" data-role-name>{{FIRST_ROLE}}</span>
-          </h1>
-          <p class="hero-description">{{INTRO}}</p>
-          <div class="hero-actions">
-            <a class="button button-white" href="#projects">Смотреть проекты <span class="arrow" aria-hidden="true">↗</span></a>
-            <div class="role-controls" role="group" aria-label="Переключить роль" hidden>
-              <div class="role-selectors" data-role-selectors></div>
-              <button class="icon-button pause-button" type="button" data-role-play aria-label="Приостановить смену ролей" title="Приостановить смену ролей"><span class="play-symbol" aria-hidden="true"></span></button>
-            </div>
+<body>
+  <a class="skip-link" href="#home">К содержанию</a>
+  <main id="scenes" aria-label="Резюме">
+    <section class="scene home" id="home" aria-labelledby="intro-title" tabindex="-1">
+      <div class="mosaic">
+        <div class="intro home-tile">
+          <div class="intro-wave" aria-hidden="true"></div>
+          <div class="intro-copy">
+            <h1 id="intro-title" aria-label="{{FULL_NAME}} — резюме"><span class="intro-prefix">Я просто</span><span class="role"><span data-role>{{FIRST_ROLE}}</span></span></h1>
+            <p data-intro>{{INTRO}}</p>
           </div>
         </div>
-        <figure class="portrait-console">
-          <div class="portrait-grid" aria-hidden="true"></div>
-          <div class="portrait-radar" aria-hidden="true">
-            <span class="radar-orbit"></span><span class="radar-ticks"></span><span class="radar-ring"></span>
-            <span class="radar-axis"></span><span class="radar-point"></span><span class="radar-point second"></span>
-          </div>
-          <div class="portrait-image"><img src="./{{PORTRAIT}}" alt="{{FULL_NAME}}" fetchpriority="high" width="1120" height="1120"></div>
-          <div class="portrait-brackets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <figure class="portrait home-tile">
+          <img src="./{{PORTRAIT}}" alt="{{FULL_NAME}}" width="1120" height="1120" fetchpriority="high" draggable="false">
+          <figcaption data-name>{{NAME}}</figcaption>
         </figure>
-        <div class="hero-foot">
-          <a class="scroll-link" href="#documents"><span class="scroll-arrow" aria-hidden="true">↓</span> Листай дальше</a>
-          <nav class="section-indicator" aria-label="Разделы резюме">
-            <a href="#home" aria-label="Обо мне" aria-current="location"></a>
-            <a href="#documents" aria-label="Документы"></a>
-            <a href="#skills" aria-label="Навыки"></a>
-            <a href="#projects" aria-label="Проекты"></a>
-            <a href="#experience" aria-label="Опыт"></a>
+        <a class="tile tile-documents home-tile" href="#documents" draggable="false"><span class="tile-label">Документы</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-papers" aria-hidden="true"></span></a>
+        <a class="tile tile-skills home-tile" href="#skills" draggable="false"><span class="tile-label">Навыки</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-tags" aria-hidden="true"></span></a>
+        <a class="tile tile-projects home-tile" href="#projects" draggable="false"><span class="tile-label">Проекты</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-project-names" aria-hidden="true"></span></a>
+      </div>
+    </section>
+
+    <section class="scene documents" id="documents" aria-labelledby="documents-title" tabindex="-1">
+      <div class="doc-wall" data-document-wall></div>
+      <div class="focus-gradient" aria-hidden="true"></div>
+      <div class="scene-copy documents-copy">
+        <h2 id="documents-title">Дипломы и сертификаты</h2>
+        <button class="pill" type="button" data-action="document-list">Все документы <span class="link-arrow" aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="scene skills" id="skills" aria-labelledby="skills-title" tabindex="-1">
+      <div class="skill-wall" data-skill-wall aria-hidden="true"></div>
+      <div class="focus-gradient" aria-hidden="true"></div>
+      <div class="skills-copy">
+        <h2 id="skills-title" class="skill-phrase" aria-label="Кажется, это все мои навыки!">
+          <span class="skill-phrase-top" aria-hidden="true"><span>Кажется,</span></span>
+          <span class="skill-phrase-middle" aria-hidden="true"><span><b>это</b></span> <span><b>все</b></span> <span><b>мои</b></span></span>
+          <span class="skill-phrase-bottom" aria-hidden="true"><span>навыки!</span></span>
+        </h2>
+        <button class="pill" type="button" data-action="skill-list">Все навыки <span class="link-arrow" aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="scene projects" id="projects" aria-labelledby="projects-title" tabindex="-1">
+      <div class="project-inner">
+        <h2 id="projects-title">Проекты</h2>
+        <ul class="project-list" data-project-list aria-label="Личные проекты"></ul>
+      </div>
+    </section>
+
+    <section class="scene teams" id="experience" aria-labelledby="teams-title" tabindex="-1">
+      <div class="team-field" data-team-field></div>
+      <div class="focus-gradient" aria-hidden="true"></div>
+      <div class="scene-copy team-copy">
+        <h2 id="teams-title">Команды</h2>
+        <button class="pill" type="button" data-action="team-list">Все команды <span class="link-arrow" aria-hidden="true">→</span></button>
+      </div>
+    </section>
+
+    <section class="scene contacts" id="contacts" aria-labelledby="contacts-title" tabindex="-1">
+      <div class="contact-inner">
+        <h2 id="contacts-title">На связи</h2>
+        <div class="contact-cards" data-contacts></div>
+        <footer class="sitemap">
+          <span>Разделы сайта</span>
+          <nav aria-label="Структура сайта">
+            <a href="#home">Главная</a>
+            <a href="#documents">Документы</a>
+            <a href="#skills">Навыки</a>
+            <a href="#projects">Проекты</a>
+            <a href="#experience">Команды</a>
+            <a href="#contacts" aria-current="page">Контакты</a>
           </nav>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel credentials" id="documents" aria-labelledby="documents-title">
-      <div class="shell">
-        <div class="section-heading section-heading-split">
-          <div>
-            <p class="eyebrow">Документы</p>
-            <h2 id="documents-title">Опыт<br class="desktop-break"> в документах.</h2>
-          </div>
-          <div class="section-summary">
-            <p>Курсы, дипломы и сертификаты. Каждый можно открыть и рассмотреть по страницам.</p>
-            <a class="button button-outline" href="./documents/">Все документы <span class="arrow" aria-hidden="true">↗</span></a>
-          </div>
-        </div>
-        <div class="carousel" role="group" data-carousel aria-label="Галерея документов">
-          <div class="carousel-stage" data-carousel-stage></div>
-          <div class="carousel-controls" data-carousel-controls hidden>
-            <button class="icon-button" type="button" data-carousel-prev aria-label="Предыдущий документ"><span class="chevron previous" aria-hidden="true"></span></button>
-            <span class="slide-count" data-carousel-count></span>
-            <button class="icon-button" type="button" data-carousel-next aria-label="Следующий документ"><span class="chevron" aria-hidden="true"></span></button>
-            <button class="icon-button pause-button" type="button" data-carousel-play aria-label="Приостановить галерею" title="Приостановить галерею"><span class="play-symbol" aria-hidden="true"></span></button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="panel skills" id="skills" aria-labelledby="skills-title">
-      <div class="shell skills-layout">
-        <div class="section-heading">
-          <p class="eyebrow">Навыки</p>
-          <h2 id="skills-title">От интерфейса<br class="desktop-break"> до урока.</h2>
-        </div>
-        <div class="skill-groups" data-skills></div>
-        <div class="skills-portrait" aria-hidden="true"><img src="./{{PORTRAIT}}" alt="" loading="lazy" width="1120" height="1120"></div>
-      </div>
-    </section>
-
-    <section class="panel projects" id="projects" aria-labelledby="projects-title">
-      <div class="shell projects-layout">
-        <div class="section-heading">
-          <p class="eyebrow">Личные проекты</p>
-          <h2 id="projects-title">Идеи, которые заработали.</h2>
-        </div>
-        <div class="project-list" data-projects></div>
-      </div>
-    </section>
-
-    <section class="panel experience" id="experience" aria-labelledby="experience-title">
-      <div class="shell">
-        <div class="section-heading">
-          <p class="eyebrow">Опыт работы</p>
-          <h2 id="experience-title">Команды, с которыми я работаю.</h2>
-        </div>
-        <div class="work-grid" data-experience></div>
-      </div>
-    </section>
-
-    <section class="panel contact-banner" aria-labelledby="contact-banner-title">
-      <div class="shell contact-banner-layout">
-        <h2 id="contact-banner-title">На связи.</h2>
-        <a class="button button-white" href="./contacts/">Открыть контакты <span class="arrow" aria-hidden="true">↗</span></a>
+        </footer>
       </div>
     </section>
   </main>
-  <!-- SITE_FOOTER -->
+
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="detail-shell">
+      <div class="detail-bar">
+        <button class="pill detail-back" type="button" data-action="detail-back" hidden>← К списку</button>
+        <button class="detail-close" type="button" aria-label="Закрыть подробности"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="detail-body" data-detail-body></div>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -77,50 +77,32 @@ def build_documents(output):
     return documents
 
 
-def build_experience(output):
-    markdown = (CONTENT / "experience.md").read_text(encoding="utf-8-sig")
+def build_experience(output, teams):
     organizations = []
-    for section in re.split(r"(?m)^## ", markdown)[1:]:
-        title, _, body = section.partition("\n")
-        organization = {"name": title.strip(), "description": ""}
-        paragraphs = []
-        for line in body.splitlines():
-            line = line.strip()
-            logo = re.fullmatch(r"!\[[^\]]*\]\((.+)\)", line)
-            link = re.fullmatch(r"\[[^\]]+\]\(([^)]+)\)", line)
-            if logo:
-                path = Path(logo[1])
-                source = (CONTENT / path).resolve()
-                if (source.is_relative_to(CONTENT / "logos")
-                        and source.suffix.lower() in IMAGES | {".svg"} and source.is_file()):
-                    target = Path("media") / source.relative_to(CONTENT)
-                    copy_asset(source, output / target)
-                    organization["logo"] = quote(target.as_posix())
-                else:
-                    print(f"Логотип для «{organization['name']}» пропущен: {path}")
-            elif link and urlsplit(link[1]).scheme in {"http", "https"}:
-                organization["url"] = link[1]
-            else:
-                paragraphs.append(line)
-        organization["description"] = "\n".join(paragraphs).strip()
+    for team in teams:
+        organization = dict(team)
+        for field in ("logo", "photo"):
+            path = organization.get(field)
+            if not path or urlsplit(path).scheme in {"http", "https", "data"}:
+                continue
+            source = (CONTENT / path).resolve()
+            if not (source.is_relative_to(CONTENT) and source.is_file() and source.suffix.lower() in IMAGES | {".svg"}):
+                raise ValueError(f"Не найдено изображение «{path}» в разделе «{team['name']}»")
+            target = Path("media") / source.relative_to(CONTENT)
+            copy_asset(source, output / target)
+            organization[field] = quote(target.as_posix())
         organizations.append(organization)
     return organizations
 
 
 def write_pages(output, profile):
-    header = (SOURCE / "_header.html").read_text(encoding="utf-8")
-    footer = (SOURCE / "_footer.html").read_text(encoding="utf-8")
     for page in PAGES:
         source = (SOURCE / page).read_text(encoding="utf-8")
-        html = (source.replace("<!-- SITE_HEADER -->", header)
-                .replace("<!-- SITE_FOOTER -->", footer)
-                .replace("{{NAME}}", escape(profile["name"], quote=True))
+        html = (source.replace("{{NAME}}", escape(profile["name"], quote=True))
                 .replace("{{FULL_NAME}}", escape(profile["fullName"], quote=True))
                 .replace("{{INTRO}}", escape(profile["intro"]))
-                .replace("{{FIRST_ROLE}}", escape(profile["roles"][0]["name"]))
-                .replace("{{PORTRAIT}}", quote(profile["portrait"]))
-                .replace("{{ROOT}}", "../" if "/" in page else "./")
-                .replace("{{CONTACT_CURRENT}}", 'aria-current="page"' if page.startswith("contacts/") else ""))
+                .replace("{{FIRST_ROLE}}", escape(next(iter(profile["roles"]), {"name": profile["name"]})["name"]))
+                .replace("{{PORTRAIT}}", quote(profile["portrait"])))
         target = output / page
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html, encoding="utf-8")
@@ -137,7 +119,7 @@ def main():
         data = {
             **profile,
             "documents": build_documents(output),
-            "experience": build_experience(output),
+            "experience": build_experience(output, profile.get("experience", [])),
         }
         write_pages(output, profile)
         (output / "resume-data.js").write_text(
@@ -153,3 +135,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

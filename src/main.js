@@ -1,444 +1,533 @@
 import profile from "./resume-data.js";
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const assetUrl = (path) => new URL(path, import.meta.url).href;
-const query = (selector) => document.querySelector(selector);
-const page = document.body.dataset.page;
+const track = document.querySelector("#scenes");
+const scenes = Array.from(track.querySelectorAll(".scene"));
+const dialog = document.querySelector("#details");
+const detailBody = dialog.querySelector("[data-detail-body]");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const colors = {violet:"#d3b1ff", lime:"#d3ecaa", blue:"#b1d8fb", peach:"#ffc6b9"};
+const assets = new URL("./", import.meta.url);
+const embedded = {};
+let sceneIndex = 0;
+let wheelAt = -Infinity;
+let wheelDistance = 0;
+let wheelStepped = false;
+let touchStart;
+let roleIndex = 0;
+let detail;
+let opener;
+let listBehind;
 
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text) node.textContent = text;
-  return node;
+const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+const resolveImage = path => new URL(embedded[path] || path, assets).href;
+const imageURL = path => escape(resolveImage(path));
+const array = (count, callback) => Array.from({length:count}, (_, i) => callback(i)).join("");
+const arrow = '<span class="link-arrow" aria-hidden="true">→</span>';
+
+function external(url, text, className, description = "") {
+  const href = safeLink(url);
+  if (!href) return "";
+  const target = ["http:","https:"].includes(href.protocol) ? ' target="_blank" rel="noopener"' : "";
+  const title = description ? ` title="${escape(description)}"` : "";
+  return `<a class="${className}" href="${escape(href.href)}"${target}${title}>${text}${arrow}</a>`;
 }
 
-function arrow() {
-  const icon = element("span", "arrow", "↗");
-  icon.setAttribute("aria-hidden", "true");
-  return icon;
-}
-
-function externalLink(url, className, label) {
-  const parsed = new URL(url);
-  if (!["https:", "http:", "mailto:", "tel:"].includes(parsed.protocol)) {
-    throw new Error("Неподдерживаемая ссылка: " + url);
+function safeLink(url) {
+  if (!url) return;
+  try {
+    const href = new URL(url);
+    if (["https:", "http:", "mailto:", "tel:"].includes(href.protocol)) return href;
+  } catch {
+    // An incomplete URL in the editable profile should not prevent the page loading.
   }
-  const link = element("a", className, label);
-  link.href = parsed.href;
-  if (["https:", "http:"].includes(parsed.protocol)) {
-    link.target = "_blank";
-    link.rel = "noopener";
-  }
-  return link;
 }
 
-function initMenu() {
-  const header = query(".site-header");
-  const menu = query("#site-nav");
-  const toggle = query("[data-menu-toggle]");
-  const setOpen = (open) => {
-    menu.classList.toggle("is-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
-  };
-  header.classList.add("is-enhanced");
-  toggle.hidden = false;
-  toggle.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
-  menu.addEventListener("click", (event) => {
-    if (event.target.closest("a")) setOpen(false);
+function positionForHash() {
+  const match = scenes.findIndex(scene => "#" + scene.id === location.hash);
+  return match < 0 ? 0 : match;
+}
+
+function showScene(index, {instant = false, historyMode = "", focus = false} = {}) {
+  const next = Math.max(0, Math.min(scenes.length - 1, index));
+  const moveFocus = focus || (next !== sceneIndex && scenes[sceneIndex].contains(document.activeElement));
+  sceneIndex = next;
+  scenes.forEach((scene, sceneNumber) => {
+    const active = sceneNumber === next;
+    scene.classList.toggle("active", active);
+    scene.inert = !active;
   });
-  document.addEventListener("click", (event) => {
-    if (!header.contains(event.target)) setOpen(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && menu.classList.contains("is-open")) {
-      setOpen(false);
-      toggle.focus();
-    }
-  });
+  if (historyMode) {
+    const hash = "#" + scenes[next].id;
+    if (hash !== location.hash) history[historyMode](null, "", hash);
+  }
+  if (moveFocus) scenes[next].focus({preventScroll:true});
+  track.scrollTo({top:scenes[next].offsetTop, behavior:instant || reducedMotion.matches ? "auto" : "smooth"});
 }
 
-function startRotation({ region, controls, button, interval, advance, labels }) {
-  let playing = !reducedMotion.matches;
-  let onScreen = false;
-  let timer;
-
-  function schedule() {
-    window.clearTimeout(timer);
-    if (!playing || !onScreen || document.hidden || controls.matches(":focus-within, :hover")) return;
-    timer = window.setTimeout(() => {
-      advance();
-      schedule();
-    }, interval);
-  }
-
-  function setPlaying(next) {
-    playing = next;
-    button.querySelector(".play-symbol").classList.toggle("is-paused", !playing);
-    const label = labels[playing ? 0 : 1];
-    button.setAttribute("aria-label", label);
-    button.title = label;
-    schedule();
-  }
-
-  const observer = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting;
-    schedule();
-  }, { threshold: 0.15 });
-  observer.observe(region);
-  button.addEventListener("click", () => setPlaying(!playing));
-  controls.addEventListener("pointerenter", schedule);
-  controls.addEventListener("pointerleave", schedule);
-  controls.addEventListener("focusin", schedule);
-  controls.addEventListener("focusout", () => window.requestAnimationFrame(schedule));
-  document.addEventListener("visibilitychange", schedule);
-  reducedMotion.addEventListener("change", (event) => setPlaying(!event.matches));
-  setPlaying(playing);
+function turnScene(direction) {
+  const index = sceneIndex + direction;
+  if (index >= 0 && index < scenes.length) showScene(index, {historyMode:"replaceState"});
 }
 
-function initHero() {
-  const select = query("[data-role-selectors]");
-  const label = query("[data-role-name]");
-  const pause = query("[data-role-play]");
-  const options = profile.roles.map((role, index) => {
-    const option = element("button", "role-option");
-    option.type = "button";
-    option.setAttribute("aria-label", role.name);
-    option.title = role.name;
-    option.style.setProperty("--swatch", "var(--" + role.color + ")");
-    option.addEventListener("click", () => showRole(index));
-    select.append(option);
-    return option;
-  });
-  let current = 0;
-  function showRole(index, animate = true) {
-    current = index;
-    const role = profile.roles[index];
-    label.textContent = role.name;
-    label.style.setProperty("--role-color", "var(--" + role.color + ")");
-    options.forEach((option, position) => option.setAttribute("aria-pressed", String(position === index)));
-    if (animate && !reducedMotion.matches) {
-      label.classList.remove("is-updating");
-      void label.offsetWidth;
-      label.classList.add("is-updating");
-    }
+track.addEventListener("wheel", event => {
+  if (event.ctrlKey || event.metaKey || dialog.open || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  event.preventDefault();
+  const now = performance.now();
+  if (now - wheelAt > 165) {
+    wheelDistance = 0;
+    wheelStepped = false;
   }
-  showRole(0, false);
-  if (options.length > 1) {
-    pause.parentElement.hidden = false;
-    startRotation({
-      region: query("#home"),
-      controls: pause.parentElement,
-      button: pause,
-      interval: 4700,
-      advance: () => showRole((current + 1) % options.length),
-      labels: ["Приостановить смену ролей", "Возобновить смену ролей"],
+  wheelAt = now;
+  if (wheelStepped) return;
+  wheelDistance += event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? track.clientHeight : 1);
+  if (Math.abs(wheelDistance) < 25) return;
+  wheelStepped = true;
+  turnScene(Math.sign(wheelDistance));
+}, {passive:false});
+
+track.addEventListener("touchstart", event => {
+  touchStart = event.touches.length === 1
+    ? {x:event.touches[0].clientX, y:event.touches[0].clientY}
+    : null;
+}, {passive:true});
+
+track.addEventListener("touchend", event => {
+  if (!touchStart || event.touches.length || dialog.open) return;
+  const dx = touchStart.x - event.changedTouches[0].clientX;
+  const dy = touchStart.y - event.changedTouches[0].clientY;
+  touchStart = null;
+  if (Math.abs(dy) > 42 && Math.abs(dy) > Math.abs(dx) * 1.12) turnScene(Math.sign(dy));
+}, {passive:true});
+
+track.addEventListener("touchcancel", () => { touchStart = null; }, {passive:true});
+
+document.addEventListener("keydown", event => {
+  if (dialog.open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  let target;
+  if (["ArrowDown","PageDown"].includes(event.key)) target = sceneIndex + 1;
+  if (["ArrowUp","PageUp"].includes(event.key)) target = sceneIndex - 1;
+  if (event.key === "Home") target = 0;
+  if (event.key === "End") target = scenes.length - 1;
+  if (event.key === " " && !event.target.closest("a,button,input")) target = sceneIndex + (event.shiftKey ? -1 : 1);
+  if (target === undefined) return;
+  event.preventDefault();
+  showScene(target, {historyMode:"replaceState"});
+});
+
+addEventListener("hashchange", () => showScene(positionForHash(), {instant:true}));
+
+const role = document.querySelector("[data-role]");
+const roleBox = role.parentElement;
+const introCopy = role.closest(".intro-copy");
+const fitProbe = roleBox.parentElement.cloneNode(true);
+fitProbe.removeAttribute("id");
+fitProbe.classList.add("role-probe");
+fitProbe.setAttribute("aria-hidden", "true");
+fitProbe.removeAttribute("aria-label");
+fitProbe.style.fontSize = "72px";
+const probeRole = fitProbe.querySelector("[data-role]");
+probeRole.removeAttribute("data-role");
+const probePrefix = fitProbe.querySelector(".intro-prefix");
+introCopy.append(fitProbe);
+
+const skillPhrase = document.querySelector(".skill-phrase");
+const phraseProbe = skillPhrase.cloneNode(true);
+phraseProbe.removeAttribute("id");
+phraseProbe.removeAttribute("aria-label");
+phraseProbe.setAttribute("aria-hidden", "true");
+phraseProbe.classList.add("phrase-probe");
+skillPhrase.parentElement.append(phraseProbe);
+
+function fitSkillPhrase() {
+  const width = skillPhrase.parentElement.clientWidth;
+  if (!width || !phraseProbe.offsetWidth) return;
+  const fontSize = Math.min(210, track.clientHeight * .218, width * 72 / phraseProbe.offsetWidth * .94);
+  skillPhrase.style.setProperty("--skill-size", Math.floor(fontSize) + "px");
+}
+
+function fitRole() {
+  const availableWidth = roleBox.clientWidth - 2 * parseFloat(getComputedStyle(roleBox).paddingInlineStart);
+  if (availableWidth <= 0) return;
+  probeRole.textContent = role.textContent;
+  const measuredWidth = Math.max(1, probeRole.offsetWidth);
+  const size = Math.floor(availableWidth * 72 / measuredWidth * 2) / 2;
+  role.style.setProperty("--role-size", size + "px");
+}
+
+function fitIntro() {
+  const width = introCopy.clientWidth;
+  if (!width) return;
+  const card = introCopy.parentElement;
+  const padding = getComputedStyle(card);
+  const description = introCopy.querySelector("p");
+  const verticalPadding = parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom);
+  const paragraphHeight = description.offsetHeight + parseFloat(getComputedStyle(description).marginTop);
+  const availableHeight = Math.max(9, card.clientHeight - verticalPadding - paragraphHeight);
+  const size = Math.max(8, Math.floor(Math.min(175, availableHeight, width * .408 * 72 / Math.max(1, probePrefix.offsetWidth)) * 2) / 2);
+  const roleHeight = Math.min(availableHeight, size * 1.13);
+
+  introCopy.style.setProperty("--prefix-size", size + "px");
+  introCopy.style.setProperty("--max-role-size", roleHeight * .74 + "px");
+  introCopy.style.setProperty("--role-height", roleHeight + "px");
+  fitRole();
+}
+
+function setRole(next, animate = true) {
+  const roles = profile.roles.length ? profile.roles : [{name:profile.name}];
+  roleIndex = next % roles.length;
+  const item = roles[roleIndex];
+  role.textContent = item.name;
+  roleBox.style.setProperty("--role-color", colors[item.color] || colors.violet);
+  fitRole();
+  if (animate && !reducedMotion.matches) role.animate(
+    [{transform:"translateY(.16em)",opacity:.38},{transform:"none",opacity:1}],
+    {duration:230,easing:"cubic-bezier(.2,.73,.25,1)"}
+  );
+}
+
+setInterval(() => {
+  if (sceneIndex === 0 && !reducedMotion.matches && !document.hidden && !dialog.open) setRole(roleIndex + 1);
+}, 1450);
+
+const mosaic = document.querySelector(".mosaic");
+for (const tile of mosaic.querySelectorAll(".home-tile")) {
+  function followPointer(event) {
+    if (event.pointerType === "touch" || reducedMotion.matches) return;
+    const grid = mosaic.getBoundingClientRect();
+    const x = Math.min(1, Math.max(-1, (event.clientX - grid.left - tile.offsetLeft) / tile.offsetWidth * 2 - 1));
+    const y = Math.min(1, Math.max(-1, (event.clientY - grid.top - tile.offsetTop) / tile.offsetHeight * 2 - 1));
+    tile.classList.add("is-pointed");
+    tile.style.setProperty("--tile-pitch", (-y * 1.18) + "deg");
+    tile.style.setProperty("--tile-yaw", (x * 1.5) + "deg");
+    tile.style.setProperty("--follow-x", (x * 4) + "px");
+    tile.style.setProperty("--follow-y", (y * 3) + "px");
+  }
+  tile.addEventListener("pointerenter", followPointer);
+  tile.addEventListener("pointermove", followPointer);
+  tile.addEventListener("pointerleave", () => tile.classList.remove("is-pointed"));
+  tile.addEventListener("pointercancel", () => tile.classList.remove("is-pointed"));
+}
+
+const documentWall = document.querySelector("[data-document-wall]");
+function populateDocuments() {
+  const items = profile.documents;
+  if (!items.length) return;
+  const cardsPerRow = Math.max(20, Math.ceil(items.length / 6));
+  const stagger = items.length <= cardsPerRow;
+  const rowDelays = [8,31,25,48,12,57,37,64];
+  documentWall.innerHTML = array(rowDelays.length, rowIndex => {
+    const group = array(cardsPerRow, position => {
+      const index = (rowIndex * cardsPerRow + (stagger ? rowIndex : 0) + position) % items.length;
+      const item = items[index];
+      return `<button class="doc-card" type="button" tabindex="-1" aria-label="${escape(item.title)}${item.example ? " — образец" : ""}" data-document="${index}" style="--doc-aspect:var(--doc-aspect-${index},1.47)">
+        <img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">
+        ${item.example ? '<span class="document-sample">Образец</span>' : ""}
+      </button>`;
     });
-  }
+    return `<div class="doc-row" style="--speed:${47 + rowIndex * 5}s;--delay:-${rowDelays[rowIndex]}s">
+      <div class="doc-track"><div class="doc-repeat">${group}</div><div class="doc-repeat" aria-hidden="true">${group}</div></div>
+    </div>`;
+  });
+  items.forEach((_, index) => {
+    const image = documentWall.querySelector(`[data-document="${index}"] img`);
+    const applyAspect = () => {
+      if (image.naturalWidth && image.naturalHeight) {
+        documentWall.style.setProperty("--doc-aspect-" + index, image.naturalWidth / image.naturalHeight);
+      }
+    };
+    if (image.complete) applyAspect();
+    else image.addEventListener("load", applyAspect, {once:true});
+  });
+  const images = items.slice(0, 2).map(item => `<img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">`).join("");
+  document.querySelector(".tile-papers").innerHTML = images;
+}
 
-  const markers = [...document.querySelectorAll(".section-indicator a, .site-nav [data-home-section]")];
-  const updateSection = () => {
-    const sightline = Math.min(250, window.innerHeight * .36);
-    const section = ["home", "documents", "skills", "projects", "experience"]
-      .findLast((id) => document.getElementById(id).getBoundingClientRect().top <= sightline) || "home";
-    markers.forEach((marker) => {
-      if (marker.hash === "#" + section) marker.setAttribute("aria-current", "location");
-      else marker.removeAttribute("aria-current");
+function tag(text, color) {
+  return `<span class="skill-tag" data-color="${color % 4}"><i aria-hidden="true"></i><span>${escape(text)}</span></span>`;
+}
+
+const tileTags = document.querySelector(".tile-tags");
+
+function fitTileTags() {
+  const tile = tileTags.parentElement;
+  const styles = getComputedStyle(tile);
+  const reservedHeight = tile.querySelector(".tile-label").offsetHeight
+    + parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom) + parseFloat(styles.rowGap);
+  const maxHeight = tile.clientHeight - reservedHeight;
+  const tags = Array.from(tileTags.children);
+  tags.forEach(tag => { tag.hidden = false; });
+  for (const tag of tags.reverse()) {
+    if (tileTags.offsetHeight <= maxHeight) break;
+    tag.hidden = true;
+  }
+}
+
+function populateSkills() {
+  const skills = profile.skills.flatMap((group, i) => group.items.map(text => [text, i]));
+  if (!skills.length) return;
+  const featured = (profile.featuredSkills || []).map(name => skills.find(([text]) => text === name)).filter(Boolean);
+  const tileSkills = (featured.length ? featured : skills).slice(0, 7);
+  tileTags.innerHTML = tileSkills.map(([text, color], i) =>
+    tag(text, color + i % 3)).join("");
+  document.querySelector("[data-skill-wall]").innerHTML = array(2, side => {
+    const tags = array(Math.max(192, skills.length), index => {
+      const offset = index % skills.length;
+      const [text, group] = skills[side ? skills.length - 1 - offset : offset];
+      return tag(text, group + index % 3);
     });
-  };
-  window.addEventListener("scroll", updateSection, { passive: true });
-  window.addEventListener("resize", updateSection);
-  updateSection();
-}
-
-function documentLink(doc) {
-  const url = new URL("documents/", import.meta.url);
-  url.searchParams.set("doc", doc.id);
-  return url;
-}
-
-function initCarousel() {
-  const carousel = query("[data-carousel]");
-  const stage = query("[data-carousel-stage]");
-  const controls = query("[data-carousel-controls]");
-  const count = query("[data-carousel-count]");
-  const documents = profile.documents;
-  if (!documents.length) {
-    stage.append(element("p", "empty-state", "Документы появятся здесь после добавления."));
-    return;
-  }
-  const cards = documents.map((doc) => {
-    const card = element("a", "carousel-card");
-    card.href = documentLink(doc);
-    card.setAttribute("aria-label", doc.title + (doc.example ? " · образец" : ""));
-    card.title = doc.title;
-    const preview = element("img");
-    preview.alt = "";
-    preview.loading = "lazy";
-    card.append(preview);
-    stage.append(card);
-    return { card, preview, source: doc.pages[0] };
-  });
-  let current = 0;
-  function showCard(index) {
-    current = (documents.length + index) % documents.length;
-    count.textContent = String(current + 1).padStart(2, "0") + " / " + String(documents.length).padStart(2, "0");
-    cards.forEach(({ card, preview, source }, position) => {
-      let offset = (position - current + cards.length) % cards.length;
-      if (offset > cards.length / 2) offset -= cards.length;
-      const visible = Math.abs(offset) <= 2;
-      if (visible && !preview.hasAttribute("src")) preview.src = assetUrl(source);
-      card.dataset.position = visible ? String(offset) : "off";
-      card.style.setProperty("--offset", offset);
-      card.tabIndex = visible ? 0 : -1;
-      card.setAttribute("aria-hidden", String(!visible));
-      if (offset === 0) card.setAttribute("aria-current", "true");
-      else card.removeAttribute("aria-current");
-    });
-  }
-  showCard(0);
-  if (documents.length === 1) return;
-  controls.hidden = false;
-  query("[data-carousel-prev]").addEventListener("click", () => showCard(current - 1));
-  query("[data-carousel-next]").addEventListener("click", () => showCard(current + 1));
-  startRotation({
-    region: carousel,
-    controls: carousel,
-    button: query("[data-carousel-play]"),
-    interval: 5200,
-    advance: () => showCard(current + 1),
-    labels: ["Приостановить галерею", "Возобновить галерею"],
+    return `<div class="skill-lane" style="--speed:${side ? 66 : 52}s;--delay:-${side ? 27 : 12}s">
+      <div class="skill-track"><div class="skill-stack">${tags}</div><div class="skill-stack">${tags}</div></div>
+    </div>`;
   });
 }
 
-function renderSkills() {
-  const groups = query("[data-skills]");
-  for (const group of profile.skills) {
-    const section = element("section", "skill-group");
-    const list = element("ul", "skill-tags");
-    list.setAttribute("role", "list");
-    for (const skill of group.items) list.append(element("li", "skill-tag", skill));
-    section.append(element("h3", "", group.title), list);
-    groups.append(section);
-  }
+function populateProjects() {
+  document.querySelector("[data-project-list]").innerHTML = profile.projects.map(project =>
+    `<li class="project-row">
+      <h3>${external(project.demo, escape(project.name), "project-link", project.description)
+        || external(project.repository, escape(project.name), "project-link", project.description)
+        || `<span class="project-link" title="${escape(project.description)}">${escape(project.name)}</span>`}</h3>
+      <ul class="stack" aria-label="Технологии">${project.stack.map(technology => "<li>" + escape(technology) + "</li>").join("")}</ul>
+    </li>`).join("");
+  document.querySelector(".tile-project-names").innerHTML = profile.projects.slice(0, 3)
+    .map(project => "<span>" + escape(project.name) + "</span>").join("");
 }
 
-function renderProjects() {
-  const projects = query("[data-projects]");
-  profile.projects.forEach((project, index) => {
-    const details = element("details", "project");
-    details.name = "side-projects";
-    details.open = index === 0;
-    const summary = element("summary");
-    const glyph = element("span", "project-glyph");
-    const toggle = element("span", "project-toggle");
-    glyph.setAttribute("aria-hidden", "true");
-    toggle.setAttribute("aria-hidden", "true");
-    const headings = element("span", "project-label");
-    headings.append(element("span", "project-category", project.category), element("span", "project-name", project.name));
-    summary.append(glyph, headings, toggle);
+function populateIdentity() {
+  const portrait = document.querySelector(".portrait img");
+  portrait.src = resolveImage(profile.portrait);
+  portrait.alt = profile.fullName || profile.name;
+  const nameParts = profile.name.trim().split(/\s+/);
+  const firstName = nameParts.shift();
+  document.querySelector("[data-name]").innerHTML = `<span>${escape(firstName)}</span>${nameParts.length ? `<span>${escape(nameParts.join(" "))}</span>` : ""}`;
+  document.querySelector("[data-intro]").textContent = profile.intro;
+  document.querySelector("#intro-title").setAttribute("aria-label", (profile.fullName || profile.name) + " — резюме");
+  document.title = profile.name + " — резюме";
+  document.querySelector('meta[name="description"]').content = profile.name + ". " + profile.intro;
+}
 
-    const body = element("div", "project-body");
-    body.append(element("p", "", project.description));
-    const stack = element("ul", "project-stack");
-    stack.setAttribute("role", "list");
-    for (const tool of project.stack) stack.append(element("li", "", tool));
-    const links = element("div", "project-links");
-    for (const [url, label] of [[project.demo, "Смотреть демо"], [project.repository, "Код на GitHub"]]) {
-      if (!url) continue;
-      const link = externalLink(url, "text-link", label);
-      link.append(arrow());
-      links.append(link);
+function logo(team) {
+  return team.logo ? `<img src="${imageURL(team.logo)}" alt="" decoding="async">` : escape(team.name);
+}
+
+function populateTeams() {
+  const teams = profile.experience;
+  const withLogo = teams.flatMap((team,i) => team.logo ? [i] : []);
+  if (!withLogo.length) return;
+  const positions = [
+    [69, 16, 1.15], [92, 28, .7], [19, 46, .72], [48, 40, 1.3],
+    [77, 47, .83], [7, 65, .55], [33, 67, 1.15], [86, 66, 1.3],
+    [60, 75, .6], [14, 88, .91], [47, 91, .72], [77, 93, .83],
+  ];
+  const directions = [-1, 1, -1, 1, 1, 1, -1, -1, -1, 1, 1, -1];
+  document.querySelector("[data-team-field]").innerHTML = positions.map(([x,y,size], i) => {
+    const teamIndex = withLogo[i % withLogo.length];
+    const team = teams[teamIndex];
+    const direction = directions[i];
+    const driftX = direction * (7 + i * 5 % 11);
+    const driftY = -direction * (5 + i * 3 % 12);
+    const angle = direction * (7 + i * 7 % 25);
+    return `<div class="team-flight" style="--x:${x}%;--y:${y}%;--size:${size};--angle:${angle}deg;--dx:${driftX}vw;--dy:${driftY}vh;--speed:${9 + i * 7 % 13}s;--delay:-${i * 11 % 17}s">
+      <button class="team-logo" type="button" data-team="${teamIndex}" ${i >= withLogo.length ? 'tabindex="-1"' : ""} aria-label="${escape(team.name)} — подробнее">${logo(team)}</button>
+    </div>`;
+  }).join("");
+}
+
+const contactMarks = {
+  telegram: '<path fill="currentColor" d="M20.7 3.6 2.5 10.7c-1.25.5-1.24 1.2-.22 1.51l4.66 1.45 10.8-6.81c.51-.31.97-.14.58.2l-8.75 7.9-.32 4.81c.47 0 .67-.21.93-.47l2.23-2.17 4.63 3.43c.85.47 1.47.23 1.69-.8l3.03-14.31c.31-1.25-.47-1.81-1.06-1.84Z"/>',
+  github: '<path fill="currentColor" d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54l-.01-2.1c-3.13.68-3.8-1.33-3.8-1.33-.5-1.3-1.24-1.64-1.24-1.64-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.15 1.72 1.15 1 1.72 2.64 1.22 3.28.93.1-.73.4-1.22.72-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.24 1.15-3.03-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.16a10.8 10.8 0 0 1 5.62 0c2.15-1.46 3.09-1.16 3.09-1.16.62 1.55.23 2.7.11 2.98.72.79 1.16 1.8 1.16 3.03 0 4.33-2.64 5.28-5.15 5.56.4.35.76 1.03.76 2.08l-.01 3.11c0 .3.2.65.77.54A11.25 11.25 0 0 0 12 .75Z"/>',
+  email: '<rect x="2.5" y="4.75" width="19" height="14.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m3.4 6.4 7.45 6.02a1.8 1.8 0 0 0 2.3 0L20.6 6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+};
+
+function populateContacts() {
+  document.querySelector("[data-contacts]").innerHTML = profile.contacts.map(({icon, label, value, url}) => {
+    const mark = contactMarks[icon];
+    const badge = `<span class="contact-icon" data-brand="${escape(icon)}" aria-hidden="true">${mark ? `<svg viewBox="0 0 24 24">${mark}</svg>` : ""}</span>`;
+    const name = `<strong>${escape(label)}</strong>`;
+    const note = value ? `<small>${escape(value)}</small>` : "";
+    const content = `${badge}<span class="contact-copy">${name}${note}</span>`;
+    return external(url, content, "contact-card") || `<article class="contact-card">${badge}<span class="contact-copy">${name}${note || "<small>Контакт не указан</small>"}</span></article>`;
+  }).join("");
+}
+
+function showDialog(kind, index, trigger) {
+  const origin = kind === "document" && trigger?.classList.contains("doc-card")
+    ? trigger.getBoundingClientRect() : undefined;
+  if (!dialog.open) {
+    opener = trigger;
+    listBehind = undefined;
+  }
+  if (detail?.kind.endsWith("-list") && dialog.open && !kind.endsWith("-list")) listBehind = detail.kind;
+  if (kind.endsWith("-list")) listBehind = undefined;
+  detail = {kind,index};
+  dialog.dataset.kind = kind;
+  dialog.querySelector(".detail-back").hidden = !listBehind;
+  switch (kind) {
+    case "document-list": {
+      detailBody.innerHTML = `<h2 id="detail-title">Все документы</h2>
+        <div class="list-grid">${profile.documents.map((item, i) => `<button class="list-item" type="button" data-document="${i}"><img src="${imageURL(item.pages[0])}" alt=""><small>${escape(item.type)}${item.example ? " · Образец" : ""}</small><strong>${escape(item.title)}</strong></button>`).join("")}</div>
+        ${profile.documents.length ? "" : "<p>В архиве пока нет документов.</p>"}`;
+      break;
     }
-    body.append(stack, links);
-    details.append(summary, body);
-    projects.append(details);
-  });
-}
-
-function renderExperience() {
-  const grid = query("[data-experience]");
-  for (const item of profile.experience) {
-    const tile = item.url ? externalLink(item.url, "work-tile") : element("article", "work-tile");
-    if (item.logo) {
-      const logo = element("img", "work-logo");
-      logo.src = assetUrl(item.logo);
-      logo.alt = item.name;
-      logo.loading = "lazy";
-      tile.append(logo);
-    } else {
-      tile.append(element("h3", "work-wordmark", item.name));
+    case "document": {
+      const item = profile.documents[index];
+      const multiple = item.pages.length > 1;
+      const captions = [item.type,item.issuer,item.year,item.example ? "Образец" : ""].filter(Boolean);
+      detailBody.innerHTML = `<figure class="floating-document">
+        <div class="document-flow" ${multiple ? 'data-multiple tabindex="0" role="group" aria-label="Страницы документа. Листайте свайпом или стрелками влево и вправо."' : ""}>
+          <div class="document-sheets">${item.pages.map((url, page) =>
+            `<div class="document-sheet"><img src="${imageURL(url)}" alt="${escape(item.title)}${multiple ? " — страница " + (page + 1) : ""}" draggable="false"></div>`
+          ).join("")}</div>
+        </div>
+        <figcaption class="document-caption">
+          <h2 id="detail-title">${escape(item.title)}</h2>
+          ${captions.length ? "<small>" + captions.map(escape).join(" · ") + "</small>" : ""}
+          ${item.description ? "<p>" + escape(item.description) + "</p>" : ""}
+        </figcaption>
+      </figure>`;
+      break;
     }
-    if (item.description) tile.append(element("p", "work-role", item.description));
-    if (item.url) tile.append(arrow());
-    grid.append(tile);
+    case "skill-list": {
+      detailBody.innerHTML = `<h2 id="detail-title">Навыки</h2><div class="dialog-skills">
+        ${profile.skills.map((group,i) => "<div><h3>" + escape(group.title) + "</h3><p>" + group.items.map(skill => tag(skill,i)).join("") + "</p></div>").join("")}
+      </div>`;
+      break;
+    }
+    case "team-list": {
+      detailBody.innerHTML = `<h2 id="detail-title">Все команды</h2>
+        <div class="list-grid">${profile.experience.map((team, i) => `<button class="team-list-item" type="button" data-team="${i}">${team.logo ? logo(team) : ""}<strong>${escape(team.name)}</strong><span>${escape(team.role || team.description)}</span></button>`).join("")}</div>
+        ${profile.experience.length ? "" : "<p>В списке пока нет команд.</p>"}`;
+      break;
+    }
+    case "team": {
+      const team = profile.experience[index];
+      const links = (team.links || []).map(link => external(link.url, escape(link.label), "pill")).join("");
+      const photoSource = team.photoSource && external(team.photoSource, "Источник фото", "photo-source");
+      detailBody.innerHTML = `<article class="team-detail${team.photo ? " has-photo" : ""}">
+        <header class="team-heading">
+          ${team.role ? `<p class="team-role">${escape(team.role)}</p>` : ""}
+          <h2 id="detail-title">${escape(team.name)}</h2>
+        </header>
+        ${team.photo ? `<figure class="team-photo">
+          <img src="${imageURL(team.photo)}" alt="${escape(team.photoAlt || team.name)}" draggable="false">
+          ${photoSource ? `<figcaption>${photoSource}</figcaption>` : ""}
+        </figure>` : ""}
+        <div class="team-work">
+          ${team.description ? `<p>${escape(team.description)}</p>` : ""}
+          ${team.work?.length ? `<section><h3>Чем занимался</h3><ul>${team.work.map(item => `<li>${escape(item)}</li>`).join("")}</ul></section>` : ""}
+          ${team.projects?.length ? `<section><h3>Проекты</h3><ul class="team-projects">${team.projects.map(project =>
+            `<li>${external(project.url, escape(project.name), "team-project-link") || `<strong>${escape(project.name)}</strong>`}
+            ${project.description ? `<p>${escape(project.description)}</p>` : ""}</li>`
+          ).join("")}</ul></section>` : ""}
+          ${links ? `<div class="team-links">${links}</div>` : ""}
+        </div>
+      </article>`;
+      break;
+    }
   }
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  if (origin && !reducedMotion.matches) {
+    const stage = dialog.querySelector(".document-sheet");
+    const target = stage.getBoundingClientRect();
+    const dx = (origin.left + origin.width / 2 - target.left - target.width / 2) * .085;
+    const dy = (origin.top + origin.height / 2 - target.top - target.height / 2) * .085;
+    stage.animate([
+      {transform:`translate(${dx}px,${dy}px) scale(.84)`,opacity:.53},
+      {transform:"none",opacity:1},
+    ], {duration:375,easing:"cubic-bezier(.2,.73,.25,1)"});
+  }
+  dialog.querySelector("#detail-title").setAttribute("tabindex", "-1");
+  dialog.querySelector("#detail-title").focus({preventScroll:true});
 }
 
-function initArchive() {
-  const documents = profile.documents;
-  if (!documents.length) {
-    query("[data-documents-empty]").hidden = false;
-    return;
-  }
+function dismissDocument() {
+  if (listBehind) showDialog(listBehind);
+  else dialog.close();
+}
 
-  const viewer = query("[data-document-viewer]");
-  const stage = query("[data-document-stage]");
-  const sheet = query("[data-document-sheet]");
-  const front = query("[data-document-front]");
-  const back = query("[data-document-back]");
-  const description = query("[data-document-description]");
-  const title = query("[data-document-name]");
-  const type = query("[data-document-type]");
-  const meta = query("[data-document-meta]");
-  const original = query("[data-document-original]");
-  const list = query("[data-document-list]");
-  const pageControls = query("[data-page-controls]");
-  const pageCount = query("[data-page-count]");
-  const previous = query("[data-page-prev]");
-  const next = query("[data-page-next]");
-  const dialog = query("[data-image-dialog]");
-  const fullImage = query("[data-full-image]");
-  const fullTitle = query("[data-full-image-title]");
-  const baseAngle = -10;
-  let pitch = -3;
-  let yaw = baseAngle;
-  let capture = null;
-  let selected = 0;
-  let currentPage = 0;
+dialog.addEventListener("pointermove", event => {
+  if (detail?.kind !== "document" || reducedMotion.matches || event.pointerType === "touch") return;
+  const sheet = event.target.closest(".document-sheet");
+  if (!sheet) return;
+  const box = sheet.getBoundingClientRect();
+  const x = Math.min(1, Math.max(-1, (event.clientX - box.left) / box.width * 2 - 1));
+  const y = Math.min(1, Math.max(-1, (event.clientY - box.top) / box.height * 2 - 1));
+  sheet.style.setProperty("--pitch", (-y * 8) + "deg");
+  sheet.style.setProperty("--yaw", (x * 10) + "deg");
+  sheet.style.setProperty("--roll", (x * .7) + "deg");
+});
+dialog.addEventListener("pointerout", event => {
+  const sheet = event.target.closest(".document-sheet");
+  if (!sheet || sheet.contains(event.relatedTarget)) return;
+  ["--pitch","--yaw","--roll"].forEach(property => sheet.style.removeProperty(property));
+});
+dialog.addEventListener("keydown", event => {
+  if (detail?.kind !== "document" || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
+  const flow = dialog.querySelector(".document-flow[data-multiple]");
+  if (!flow || flow.scrollWidth <= flow.clientWidth) return;
+  event.preventDefault();
+  const sheet = flow.querySelector(".document-sheet");
+  const gap = parseFloat(getComputedStyle(sheet.parentElement).columnGap) || 0;
+  flow.scrollBy({left:(sheet.offsetWidth + gap) * (event.key === "ArrowLeft" ? -1 : 1),behavior:reducedMotion.matches ? "auto" : "smooth"});
+});
+dialog.addEventListener("click", event => {
+  if (event.target.closest(".detail-close")) dialog.close();
+  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.detail-bar")) dismissDocument();
+  else if (event.target === dialog) dialog.close();
+});
+dialog.addEventListener("cancel", event => {
+  if (detail?.kind !== "document" || !listBehind) return;
+  event.preventDefault();
+  dismissDocument();
+});
+dialog.addEventListener("close", () => {
+  detail = undefined;
+  (opener?.tabIndex === -1 ? scenes[sceneIndex] : opener)?.focus({preventScroll:true});
+});
 
-  function rotate(x, y) {
-    pitch = x;
-    yaw = y;
-    sheet.style.setProperty("--rotate-x", pitch + "deg");
-    sheet.style.setProperty("--rotate-y", yaw + "deg");
-  }
-
-  function resetRotation() {
-    rotate(-3, Math.round((yaw - baseAngle) / 360) * 360 + baseAngle);
-  }
-
-  const items = documents.map((doc, index) => {
-    const item = element("a", "archive-item");
-    item.href = documentLink(doc);
-    const thumbnail = element("img");
-    thumbnail.src = assetUrl(doc.pages[0]);
-    thumbnail.alt = "";
-    thumbnail.loading = "lazy";
-    item.append(thumbnail, element("span", "", doc.title + (doc.example ? " · образец" : "")));
-    item.addEventListener("click", (event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (link) {
+    const index = scenes.findIndex(scene => "#" + scene.id === link.getAttribute("href"));
+    if (index !== -1) {
       event.preventDefault();
-      showDocument(index);
-      viewer.scrollIntoView({ block: "start" });
-    });
-    list.append(item);
-    return item;
-  });
-
-  function showPage(index, updateUrl = true) {
-    const doc = documents[selected];
-    currentPage = Math.max(0, Math.min(index, doc.pages.length - 1));
-    const url = assetUrl(doc.pages[currentPage]);
-    front.src = url;
-    back.src = url;
-    front.alt = doc.title + " — страница " + (currentPage + 1);
-    original.href = url;
-    pageControls.hidden = doc.pages.length === 1;
-    pageCount.textContent = (currentPage + 1) + " / " + doc.pages.length;
-    previous.disabled = currentPage === 0;
-    next.disabled = currentPage === doc.pages.length - 1;
-    resetRotation();
-    if (updateUrl) {
-      const address = new URL(window.location.href);
-      address.searchParams.set("doc", doc.id);
-      if (currentPage > 0) address.searchParams.set("page", String(currentPage + 1));
-      else address.searchParams.delete("page");
-      window.history.replaceState(null, "", address);
+      showScene(index, {historyMode:"pushState",focus:true});
     }
   }
-
-  function showDocument(index, initialPage = 0, updateUrl = true) {
-    selected = index;
-    const doc = documents[index];
-    type.textContent = doc.type + (doc.example ? " · образец" : "");
-    title.textContent = doc.title;
-    description.textContent = doc.description;
-    meta.replaceChildren();
-    for (const [term, value] of [["Организация", doc.issuer], ["Год", doc.year]]) {
-      if (value) meta.append(element("dt", "", term), element("dd", "", value));
-    }
-    items.forEach((item, position) => {
-      if (position === selected) item.setAttribute("aria-current", "true");
-      else item.removeAttribute("aria-current");
-    });
-    showPage(initialPage, updateUrl);
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  if (button.dataset.document !== undefined) showDialog("document", Number(button.dataset.document), button);
+  if (button.dataset.team !== undefined) showDialog("team", Number(button.dataset.team), button);
+  switch (button.dataset.action) {
+    case "document-list":
+    case "skill-list":
+    case "team-list": showDialog(button.dataset.action, null, button); break;
+    case "detail-back": if (listBehind) showDialog(listBehind); break;
   }
+});
 
-  stage.addEventListener("pointerdown", (event) => {
-    if (capture || !event.isPrimary || event.button !== 0 || event.target.closest("button")) return;
-    capture = { id: event.pointerId, x: event.clientX, y: event.clientY, pitch, yaw };
-    stage.setPointerCapture(event.pointerId);
-    stage.classList.add("is-dragging");
-  });
-  stage.addEventListener("pointermove", (event) => {
-    if (capture?.id !== event.pointerId) return;
-    const tilt = Math.max(-36, Math.min(36, capture.pitch - (event.clientY - capture.y) * .24));
-    rotate(tilt, capture.yaw + (event.clientX - capture.x) * .62);
-  });
-  stage.addEventListener("lostpointercapture", (event) => {
-    if (capture?.id !== event.pointerId) return;
-    capture = null;
-    stage.classList.remove("is-dragging");
-  });
-
-  query("[data-rotate-left]").addEventListener("click", () => rotate(pitch, yaw - 45));
-  query("[data-rotate-right]").addEventListener("click", () => rotate(pitch, yaw + 45));
-  query("[data-rotate-reset]").addEventListener("click", resetRotation);
-  previous.addEventListener("click", () => showPage(currentPage - 1));
-  next.addEventListener("click", () => showPage(currentPage + 1));
-  query("[data-document-enlarge]").addEventListener("click", () => {
-    fullImage.src = front.src;
-    fullImage.alt = front.alt;
-    fullTitle.textContent = front.alt;
-    dialog.showModal();
-  });
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) {
-      const bounds = dialog.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right ||
-          event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
-    }
-  });
-
-  const params = new URLSearchParams(window.location.search);
-  const selectedDocument = Math.max(0, documents.findIndex((doc) => doc.id === params.get("doc")));
-  const requestedPage = Number.parseInt(params.get("page"), 10) || 1;
-  showDocument(selectedDocument, requestedPage - 1, false);
-  viewer.hidden = false;
-  query("[data-archive-list]").hidden = false;
-}
-
-function renderContacts() {
-  const methods = query("[data-contacts]");
-  for (const contact of profile.contacts) {
-    const link = externalLink(contact.url, "button button-outline contact-method");
-    const label = element("span");
-    label.append(element("strong", "", contact.label), element("small", "", contact.value));
-    link.append(label, arrow());
-    methods.append(link);
-  }
-}
-
-initMenu();
-if (page === "home") {
-  initHero();
-  initCarousel();
-  renderSkills();
-  renderProjects();
-  renderExperience();
-} else if (page === "documents") {
-  initArchive();
-} else if (page === "contacts") {
-  renderContacts();
-}
+populateIdentity();
+populateDocuments();
+populateSkills();
+populateProjects();
+populateTeams();
+populateContacts();
+setRole(0, false);
+document.body.classList.add("ready");
+showScene(positionForHash(), {instant:true});
+fitIntro();
+fitSkillPhrase();
+fitTileTags();
+document.fonts.ready.then(() => {
+  fitIntro();
+  fitSkillPhrase();
+  fitTileTags();
+});
+new ResizeObserver(() => {
+  fitIntro();
+  fitSkillPhrase();
+  fitTileTags();
+  track.scrollTo({top:scenes[sceneIndex].offsetTop, behavior:"auto"});
+}).observe(track);
