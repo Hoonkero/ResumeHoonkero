@@ -26,7 +26,11 @@ function measure() {
   check(".projects", ".project-inner, .project-link, .project-actions, .project-row");
   check(".contacts", ".contact-inner, .sitemap, .contact-card");
   check(".skills", ".skills-copy, #skills-title, #skills-title .skill-phrase-top>span, #skills-title .skill-phrase-bottom>span");
-  check(".tile-documents", ".study-mark,.study-preview strong");
+  check(".tile-documents", ".tile-label,.tile-papers img");
+  const title = box(document.querySelector('.tile-documents .tile-label'));
+  for(const sheet of document.querySelectorAll('.tile-papers img')){
+    if(box(sheet).top < title.bottom) out.push(['tile overlap',title.bottom-box(sheet).top]);
+  }
   for (const el of document.querySelectorAll('#skills-title .skill-phrase-top, #skills-title .skill-phrase-bottom')) {
     if (el.scrollWidth>el.clientWidth+6) out.push(['skill text',el.scrollWidth-el.clientWidth]);
   }
@@ -91,7 +95,7 @@ async function run(browser) {
       if (id!=='home') await key('ArrowDown');
       await page.waitForSelector('#'+id+'.active');
       const capture = name => preview(page, width+'-'+name);
-      if (['home','skills'].includes(id) || (width===390 && id==='projects')) await capture(id);
+      if (['home','documents'].includes(id) && (width!==768 || id==='home')) await capture(id);
       const action = '#'+id+' button[data-action]';
       if (await page.locator(action).count()===0) continue;
       await click(action);
@@ -101,12 +105,12 @@ async function run(browser) {
         if(over>1) issues.push([width,label,over]);
       };
       await checkDialog(id);
-      if(width===390 && id==='experience') await capture(id+'-list');
+      if([390,1152].includes(width) && id==='documents') await capture(id+'-list');
       if(id==='projects') assert.equal(await page.locator('dialog .project-row').count(),11);
       if(id==='documents'||id==='experience') {
         const rows = page.locator('dialog '+(id==='documents'?'.list-item':'.team-list-item'));
         const count = await rows.count();
-        assert.equal(count, id==='documents'?3:5);
+        assert.equal(count, id==='documents'?7:5);
         for(let i=0;i<count;i++) {
           await rows.nth(i).click();
           await settle();
@@ -116,9 +120,31 @@ async function run(browser) {
             assert.ok(await img.evaluate(el=>el.naturalWidth>0));
             if (width===390) console.log('PHOTO', i, await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]));
           }
-          if(id==='experience' && ((width===390 && [0,3].includes(i)) || (width===844 && i===0))) {
-            await capture(id+'-'+i);
-            if(i===0) { await key('End');await page.waitForTimeout(380);await capture(id+'-end'); }
+          if(id==='documents') {
+            assert.equal(await page.locator('.document-sheet img').count(), i===1?2:1);
+            const issuesHere=await page.evaluate(()=>{
+              const r=el=>el.getBoundingClientRect();
+              const bar=document.querySelector('.detail-bar');
+              const b=r(bar), c=document.querySelector('.document-caption'), cap=r(c);
+              const nav=r(document.querySelector('.document-nav'));
+              const out=[];
+              if(nav.left < r(document.querySelector('.detail-back')).right || nav.right>r(document.querySelector('.detail-close')).left)out.push('nav');
+              if(c.scrollHeight>c.clientHeight+3)out.push(['caption',c.scrollHeight-c.clientHeight]);
+              for(const el of document.querySelectorAll('.document-sheet img')) {
+                const f=r(el);
+                if(f.top<b.bottom-1||f.bottom>cap.top+1||!el.naturalWidth||f.left<0||f.right>innerWidth)out.push(['sheet',f.top,f.bottom]);
+              }
+              return out;
+            });
+            if(issuesHere.length) issues.push(['document',width,i,issuesHere]);
+            if((width===390 && [0,1,2].includes(i)) || (width===1152 && [0,1,5].includes(i)) ||
+              (width===320 && [0,3].includes(i)) || (width===844 && [0,1].includes(i))) await capture(id+'-'+i);
+            if(i===0) {
+              await click('[data-step="1"]');
+              assert.equal(await page.locator('.document-sheet img').count(),2);
+              await key('ArrowLeft');
+              assert.equal(await page.locator('.document-sheet img').count(),1);
+            }
           }
           if (i!==1) await key('Escape'); else await click('.detail-back');
           if (!(await rows.first().isVisible())) {
@@ -164,6 +190,30 @@ async function run(browser) {
   await page.locator('[data-action="team-list"]').click();
   await key('Escape');
   await page.waitForSelector('dialog',{state:'hidden'});
+  await page.setViewportSize({width:1152,height:720});
+  await key('Home');
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#home').getBoundingClientRect().top)<1);
+  const papers=page.locator('.tile-documents');
+  await papers.hover();
+  await page.waitForTimeout(600);
+  await preview(page,'hover');
+  const getCorners = () => papers.locator('img').evaluateAll(imgs=>imgs.map(img=>{
+    const b=img.getBoundingClientRect();return [b.x,b.y,b.width,b.height];
+  }));
+  const before=await getCorners();
+  await papers.hover({position:{x:12,y:14}});
+  await page.waitForTimeout(500);
+  assert.deepEqual(await getCorners(),before);
+  console.log("STABLE home documents");
+  await papers.click();
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#documents').getBoundingClientRect().top)<1);
+  await preview(page,'gallery');
+  await click('[data-action="document-list"]');
+  await click('[data-document="0"].list-item');
+  await key('ArrowLeft');
+  assert.match(await page.locator('#detail-title').textContent(),/Основное общее/);
+  await key('Escape');
+  await click('.detail-close');
   console.log('REPORT',JSON.stringify(issues));
   assert.equal(issues.length,0);
 }

@@ -20,4 +20,6 @@ jobs:
       - name: Check public pages, links and detail panels
         run: |
           python3 scripts/build.py
-          node scripts/responsive-check.cjs
+          python3 -m http.server 4182 --directory dist --bind 127.0.0.1 >/dev/null 2>&1 &
+          trap 'kill "$!"' EXIT
+          PREVIEW_URL=http://127.0.0.1:4182/ node scripts/responsive-check.cjs
