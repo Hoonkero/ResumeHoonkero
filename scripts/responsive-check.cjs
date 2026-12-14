@@ -128,6 +128,7 @@ async function run(browser) {
     console.log('ROLE',i,JSON.stringify(result));
     if(i===0) await preview(page,'390-role');
   }
+  await page.mouse.move(195,440);
   await page.mouse.wheel(0,200);
   await page.waitForSelector('#documents.active');
   await page.waitForTimeout(1050);
@@ -136,8 +137,16 @@ async function run(browser) {
   await page.waitForSelector('dialog',{state:'hidden'});
   await key('End');
   await page.waitForSelector('#contacts.active');
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#contacts').getBoundingClientRect().top)<1);
   await page.locator('.sitemap a[href="#home"]').click();
   await page.waitForSelector('#home.active');
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#home').getBoundingClientRect().top)<1);
+  await page.locator('.intro-links [href="#experience"]').click();
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#experience').getBoundingClientRect().top)<1);
+  await preview(page,'390-flying');
+  await page.locator('[data-action="team-list"]').click();
+  await key('Escape');
+  await page.waitForSelector('dialog',{state:'hidden'});
   console.log('REPORT',JSON.stringify(issues));
   assert.equal(issues.length,0);
 }

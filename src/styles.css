@@ -624,9 +624,9 @@ body:has(#details[open]) :is(.intro-wave,.doc-track,.skill-track,.team-flight){a
 .study-preview strong{margin-inline:7cqi;max-width:86cqi;font-size:7.55cqi;letter-spacing:-.05em;line-height:1.05;text-wrap:balance}
 .study-school{font-size:4.7cqi;margin:0 7cqi 6cqi;border-top:solid 1px #35224d49;padding-top:3.3cqi}
 .tile-documents .tile-papers{container-type:size;inset:auto 6% 0;height:66%}
-.tile-papers>.study-preview{width:min(48%,123cqh);border-radius:5cqh;max-height:none}
-.tile-papers>.study-preview:first-child{right:50%;bottom:4%;transform:rotate(-5deg)}
-.tile-papers>.study-preview:nth-child(2){right:2%;bottom:4%;transform:rotate(5deg)}
+.tile-papers>.study-preview{width:min(48%,120cqh);border-radius:5cqh;max-height:none}
+.tile-papers>.study-preview:first-child{right:50%;bottom:7.5%;transform:rotate(-5deg)}
+.tile-papers>.study-preview:nth-child(2){right:2%;bottom:7.5%;transform:rotate(5deg)}
 .doc-card{border:0;border-radius:clamp(5px,.6vw,12px);filter:brightness(.58) saturate(.93)}
 .doc-card .study-preview{height:100%}
 .doc-wall{--row-gap:clamp(8px,1.3dvh,22px)}
@@ -814,6 +814,15 @@ body:has(#details[open]) :is(.intro-wave,.doc-track,.skill-track,.team-flight){a
   .team-work{padding-bottom:18px;gap:14px}
   .team-heading h2{font-size:clamp(25px,6.6vw,43px)}
   .team-detail{gap:16px}
+}
+@media(min-width:650px) and (max-width:850px) and (orientation:landscape){
+  .team-detail.has-photo{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);grid-template-rows:auto 1fr}
+  .team-heading h2{font-size:clamp(22px,3.8vw,32px)}
+  .team-photo{
+    grid-column:2;grid-row:1/3;align-self:start;justify-self:center;position:sticky;top:66px;
+    width:min(100%,calc((100dvh - 124px) * var(--photo-ratio,1.5)))
+  }
+  .team-photo img{width:100%;max-height:none}
 }
 @media(orientation:portrait){
   .team-field{top:max(135px,18dvh);bottom:max(7px,env(safe-area-inset-bottom))}
