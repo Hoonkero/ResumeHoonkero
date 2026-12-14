@@ -419,7 +419,7 @@ function showDialog(kind, index, trigger) {
       detailBody.innerHTML = `<article class="team-detail${team.photo ? " has-photo" : ""}">
         <header class="team-heading">
           ${team.period ? `<p class="team-period">${escape(team.period)}</p>` : ""}
-          ${team.role ? `<p class="team-role">${escape(team.role)}</p>` : ""}
+          ${team.role && !team.positions?.length ? `<p class="team-role">${escape(team.role)}</p>` : ""}
           <h2 id="detail-title">${escape(team.name)}</h2>
         </header>
         ${team.photo ? `<figure class="team-photo">
@@ -428,6 +428,9 @@ function showDialog(kind, index, trigger) {
         </figure>` : ""}
         <div class="team-work">
           ${team.description ? `<p>${escape(team.description)}</p>` : ""}
+          ${(team.positions || []).map(position =>
+            `<section><h3>${escape(position.role)}</h3><p>${escape(position.description)}</p></section>`
+          ).join("")}
           ${team.work?.length ? `<section><h3>Чем занимался</h3><ul>${team.work.map(item => `<li>${escape(item)}</li>`).join("")}</ul></section>` : ""}
           ${team.projects?.length ? `<section><h3>Проекты</h3><ul class="team-projects">${team.projects.map(project =>
             `<li>${external(project.url, escape(project.name), "team-project-link") || `<strong>${escape(project.name)}</strong>`}
