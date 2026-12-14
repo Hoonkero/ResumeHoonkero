@@ -231,11 +231,12 @@ function populateDocuments() {
   const items = records;
   if (!items.length) return;
   const cardsPerRow = items.length < 14 ? Math.ceil(14 / items.length) * items.length : Math.max(14, Math.ceil(items.length / 6));
-  const stagger = items.length <= cardsPerRow;
+  // A static wall should show different papers in neighbouring rows, too.
+  const rowOffset = items.length <= cardsPerRow ? Math.max(1, Math.floor((items.length - 1) / 2)) : cardsPerRow;
   const rowDelays = [8,31,25,48,12,57,37,64];
   documentWall.innerHTML = array(rowDelays.length, rowIndex => {
     const group = array(cardsPerRow, position => {
-      const index = (rowIndex * cardsPerRow + (stagger ? rowIndex : 0) + position) % items.length;
+      const index = (rowIndex * rowOffset + position) % items.length;
       const item = items[index];
       return `<button class="doc-card" type="button" tabindex="-1" aria-label="${escape(item.title)}" data-document="${index}" style="--doc-aspect:var(--doc-aspect-${index},1.47)">
         ${documentPreview(item)}
@@ -417,7 +418,7 @@ function showDialog(kind, index, trigger) {
       detailBody.innerHTML = `<h2 id="detail-title">Все документы</h2>
         <div class="list-grid">${records.map((item, i) => `<button class="list-item" type="button" aria-label="${escape(item.title)} · ${escape(item.year)}" data-document="${i}">
           ${documentPreview(item)}
-          <small>${escape(item.type)} · ${escape(item.year)}</small>
+          <small>${escape(item.type)} · <span>${escape(item.year)}</span></small>
           <strong>${escape(item.title)}</strong>${arrow}
         </button>`).join("")}</div>`;
       break;
@@ -427,7 +428,8 @@ function showDialog(kind, index, trigger) {
       const multiple = item.pages.length > 2;
       const spread = item.pages.length === 2;
       const captions = [item.type,item.issuer,item.year].filter(Boolean);
-      detailBody.innerHTML = `<figure class="floating-document">
+      const ratio = documentWall.style.getPropertyValue("--doc-aspect-" + index) || 1;
+      detailBody.innerHTML = `<figure class="floating-document" style="--page-ratio:${ratio}">
         <div class="document-flow" ${multiple ? 'data-multiple tabindex="0" role="group" aria-label="Страницы документа. Листайте свайпом или стрелками влево и вправо."' : spread ? "data-spread" : ""}>
           <div class="document-sheets">${item.pages.map((url, page) =>
             `<div class="document-sheet"><img src="${imageURL(url)}" alt="${escape(item.title)}${multiple ? " — страница " + (page + 1) : ""}" draggable="false"></div>`

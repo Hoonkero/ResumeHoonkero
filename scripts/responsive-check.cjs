@@ -68,7 +68,14 @@ async function run(browser) {
       assert.equal(asset.status(),200);
       assert.equal((await asset.body()).equals(fs.readFileSync('dist/'+filename)),true, filename+' version');
     }
-    console.log("VERSIONS live assets match");
+    const files = fs.readdirSync('dist/media/documents', {recursive:true}).filter(p=>p.endsWith('.webp'));
+    assert.equal(files.length,8);
+    await Promise.all(files.map(async file=>{
+      const asset = await page.request.get(site+'media/documents/'+file);
+      assert.equal(asset.status(),200);
+      assert.ok((await asset.body()).equals(fs.readFileSync('dist/media/documents/'+file)), file);
+    }));
+    console.log("VERSIONS live assets and 8 document pages match");
     const demo = await page.request.get('https://hoonkero.github.io/timetable-kiosk/', {timeout:14000});
     console.log('DEMO',demo.status());
     if(demo.status()===404) issues.push('demo missing');
@@ -88,14 +95,14 @@ async function run(browser) {
     console.log("SIZE",width,height,JSON.stringify(result));
     if (result.length) issues.push([width,height,result]);
   }
-  for(const [width,height] of [[390,844],[1152,720],[320,568],[844,390],[768,1024]]) {
+  for(const [width,height] of [[390,844],[1152,720],[320,568],[844,390],[768,1024],[640,360],[360,800]]) {
     await page.setViewportSize({width,height});
     await key('Home');
     for (const id of ['home','documents','skills','projects','experience','contacts']) {
       if (id!=='home') await key('ArrowDown');
       await page.waitForSelector('#'+id+'.active');
       const capture = name => preview(page, width+'-'+name);
-      if (['home','documents'].includes(id) && (width!==768 || id==='home')) await capture(id);
+      if (['home','documents'].includes(id) && [320,390,1152,844].includes(width)) await capture(id);
       const action = '#'+id+' button[data-action]';
       if (await page.locator(action).count()===0) continue;
       await click(action);
@@ -138,7 +145,7 @@ async function run(browser) {
             });
             if(issuesHere.length) issues.push(['document',width,i,issuesHere]);
             if((width===390 && [0,1,2].includes(i)) || (width===1152 && [0,1,5].includes(i)) ||
-              (width===320 && [0,3].includes(i)) || (width===844 && [0,1].includes(i))) await capture(id+'-'+i);
+              (width===320 && [0,3].includes(i)) || (width===844 && [0,1].includes(i)) || (width===640 && [0,3].includes(i)) || (width===360 && i===3)) await capture(id+'-'+i);
             if(i===0) {
               await click('[data-step="1"]');
               assert.equal(await page.locator('.document-sheet img').count(),2);
