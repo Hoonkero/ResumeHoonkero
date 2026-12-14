@@ -51,7 +51,24 @@ async function run(browser) {
   page.setDefaultTimeout(7500);
   page.on('pageerror', err => issues.push(err.message));
   page.on('response', r => {if (r.status()>=400) issues.push([r.status(),r.url()])});
-  await page.goto(site, {waitUntil:'load',timeout:30000});
+  const res = await page.goto(site, {waitUntil:'load',timeout:30000});
+  assert.equal(res.status(),200);
+  if (!process.env.PREVIEW_URL) {
+    // Match the live HTML and all versioned scripts against this build.
+    const fs = require('node:fs');
+    assert.equal((await res.body()).equals(fs.readFileSync('dist/index.html')), true, 'HTML version');
+    for (const filename of ['styles.css','main.js','resume-data.js']) {
+      const url = await page.evaluate(f=>performance.getEntriesByType('resource').find(e=>e.name.includes('/'+f+'?v='))?.name, filename);
+      assert.ok(url && url.startsWith(site));
+      const asset = await page.request.get(url);
+      assert.equal(asset.status(),200);
+      assert.equal((await asset.body()).equals(fs.readFileSync('dist/'+filename)),true, filename+' version');
+    }
+    console.log("VERSIONS live assets match");
+    const demo = await page.request.get('https://hoonkero.github.io/timetable-kiosk/', {timeout:14000});
+    console.log('DEMO',demo.status());
+    if(demo.status()===404) issues.push('demo missing');
+  }
   await page.waitForSelector('body.ready');
   const settle = () => page.evaluate(async () => {
     await document.fonts.ready;

@@ -17,11 +17,7 @@ jobs:
           persist-credentials: false
       - name: Install browser driver
         run: npm install --prefix scripts --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
-      - name: Build and verify preview
+      - name: Check public pages, links and detail panels
         run: |
           python3 scripts/build.py
-          node --check dist/main.js
-          node --check dist/resume-data.js
-          python3 -m http.server 4182 --directory dist --bind 127.0.0.1 >/dev/null 2>&1 &
-          trap 'kill "$!"' EXIT
-          PREVIEW_URL=http://127.0.0.1:4182/ node scripts/responsive-check.cjs
+          node scripts/responsive-check.cjs
