@@ -66,8 +66,7 @@ def build_documents(output):
         if folder.is_dir() and not folder.name.startswith(".")
         if (document := read_document(folder)) is not None
     ]
-    if any(not document["example"] for document in documents):
-        documents = [document for document in documents if not document["example"]]
+    documents = [document for document in documents if not document["example"]]
 
     for document in documents:
         document["pages"] = []

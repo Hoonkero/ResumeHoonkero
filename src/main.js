@@ -7,7 +7,7 @@ const detailBody = dialog.querySelector("[data-detail-body]");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const colors = {violet:"#d3b1ff", lime:"#d3ecaa", blue:"#b1d8fb", peach:"#ffc6b9"};
 const assets = new URL("./", import.meta.url);
-const embedded = {};
+const records = [...(profile.education || []), ...profile.documents];
 let sceneIndex = 0;
 let wheelAt = -Infinity;
 let wheelDistance = 0;
@@ -20,7 +20,7 @@ let listBehind;
 
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
-const resolveImage = path => new URL(embedded[path] || path, assets).href;
+const resolveImage = path => new URL(path, assets).href;
 const imageURL = path => escape(resolveImage(path));
 const array = (count, callback) => Array.from({length:count}, (_, i) => callback(i)).join("");
 const arrow = '<span class="link-arrow" aria-hidden="true">→</span>';
@@ -28,7 +28,7 @@ const arrow = '<span class="link-arrow" aria-hidden="true">→</span>';
 function external(url, text, className, description = "") {
   const href = safeLink(url);
   if (!href) return "";
-  const target = ["http:","https:"].includes(href.protocol) ? ' target="_blank" rel="noopener"' : "";
+  const target = ["http:","https:"].includes(href.protocol) ? ' target="_blank" rel="noopener noreferrer"' : "";
   const title = description ? ` title="${escape(description)}"` : "";
   return `<a class="${className}" href="${escape(href.href)}"${target}${title}>${text}${arrow}</a>`;
 }
@@ -37,7 +37,7 @@ function safeLink(url) {
   if (!url) return;
   try {
     const href = new URL(url);
-    if (["https:", "http:", "mailto:", "tel:"].includes(href.protocol)) return href;
+    if (["https:", "http:"].includes(href.protocol)) return href;
   } catch {
     // An incomplete URL in the editable profile should not prevent the page loading.
   }
@@ -142,7 +142,7 @@ skillPhrase.parentElement.append(phraseProbe);
 function fitSkillPhrase() {
   const width = skillPhrase.parentElement.clientWidth;
   if (!width || !phraseProbe.offsetWidth) return;
-  const fontSize = Math.min(210, track.clientHeight * .218, width * 72 / phraseProbe.offsetWidth * .94);
+  const fontSize = Math.min(210, track.clientHeight * .216, width * 72 / phraseProbe.offsetWidth * .94);
   skillPhrase.style.setProperty("--skill-size", Math.floor(fontSize) + "px");
 }
 
@@ -151,8 +151,19 @@ function fitRole() {
   if (availableWidth <= 0) return;
   probeRole.textContent = role.textContent;
   const measuredWidth = Math.max(1, probeRole.offsetWidth);
-  const size = Math.floor(availableWidth * 72 / measuredWidth * 2) / 2;
-  role.style.setProperty("--role-size", size + "px");
+  const oneLine = availableWidth * 72 / measuredWidth;
+  const words = role.textContent.split(" ");
+  const tall = roleBox.clientHeight >= 47 && oneLine < 21 && words.length === 2;
+  let size = oneLine;
+  role.classList.toggle("two-lines", tall);
+  if (tall) {
+    const widest = Math.max(...words.map(word => {
+      probeRole.textContent = word;
+      return probeRole.offsetWidth;
+    }));
+    size = Math.min(availableWidth * 72 / widest, roleBox.clientHeight * .42);
+  }
+  role.style.setProperty("--role-size", Math.floor(size * 1.96) / 2 + "px");
 }
 
 function fitIntro() {
@@ -163,9 +174,11 @@ function fitIntro() {
   const description = introCopy.querySelector("p");
   const verticalPadding = parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom);
   const paragraphHeight = description.offsetHeight + parseFloat(getComputedStyle(description).marginTop);
-  const availableHeight = Math.max(9, card.clientHeight - verticalPadding - paragraphHeight);
-  const size = Math.max(8, Math.floor(Math.min(175, availableHeight, width * .408 * 72 / Math.max(1, probePrefix.offsetWidth)) * 2) / 2);
-  const roleHeight = Math.min(availableHeight, size * 1.13);
+  const links = introCopy.querySelector(".intro-links");
+  const linksHeight = links.offsetHeight + parseFloat(getComputedStyle(links).marginTop);
+  const availableHeight = Math.max(9, card.clientHeight - verticalPadding - paragraphHeight - linksHeight - 3);
+  const size = Math.max(8, Math.floor(Math.min(175, availableHeight, width * (width < 550 ? .32 : .365) * 72 / Math.max(1, probePrefix.offsetWidth)) * 2) / 2);
+  const roleHeight = Math.min(availableHeight, size * 1.06);
 
   introCopy.style.setProperty("--prefix-size", size + "px");
   introCopy.style.setProperty("--max-role-size", roleHeight * .74 + "px");
@@ -209,20 +222,33 @@ for (const tile of mosaic.querySelectorAll(".home-tile")) {
   tile.addEventListener("pointercancel", () => tile.classList.remove("is-pointed"));
 }
 
+const studyIcons = {
+  book: '<path d="M3 5q5-2 9 2 4-4 9-2v14q-5-2-9 1-4-3-9-1zM12 7v13"/>',
+  board: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21l3-4 3 4M7 9h10M7 12h6"/>',
+  code: '<path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>'
+};
+
+function studyPreview(item) {
+  if (item.pages) return `<img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">`;
+  return `<span class="study-preview" data-tone="${escape(item.color)}" aria-hidden="true">
+    <span class="study-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${studyIcons[item.icon] || studyIcons.book}</svg>${escape(item.year)}</span>
+    <strong>${escape(item.title)}</strong><span class="study-school">${escape(item.short)}</span>
+  </span>`;
+}
+
 const documentWall = document.querySelector("[data-document-wall]");
 function populateDocuments() {
-  const items = profile.documents;
+  const items = records;
   if (!items.length) return;
-  const cardsPerRow = Math.max(20, Math.ceil(items.length / 6));
+  const cardsPerRow = Math.max(13, Math.ceil(items.length / 6));
   const stagger = items.length <= cardsPerRow;
   const rowDelays = [8,31,25,48,12,57,37,64];
   documentWall.innerHTML = array(rowDelays.length, rowIndex => {
     const group = array(cardsPerRow, position => {
       const index = (rowIndex * cardsPerRow + (stagger ? rowIndex : 0) + position) % items.length;
       const item = items[index];
-      return `<button class="doc-card" type="button" tabindex="-1" aria-label="${escape(item.title)}${item.example ? " — образец" : ""}" data-document="${index}" style="--doc-aspect:var(--doc-aspect-${index},1.47)">
-        <img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">
-        ${item.example ? '<span class="document-sample">Образец</span>' : ""}
+      return `<button class="doc-card" type="button" tabindex="-1" aria-label="${escape(item.title)}" data-document="${index}" style="--doc-aspect:var(--doc-aspect-${index},1.47)">
+        ${studyPreview(item)}
       </button>`;
     });
     return `<div class="doc-row" style="--speed:${47 + rowIndex * 5}s;--delay:-${rowDelays[rowIndex]}s">
@@ -231,6 +257,7 @@ function populateDocuments() {
   });
   items.forEach((_, index) => {
     const image = documentWall.querySelector(`[data-document="${index}"] img`);
+    if (!image) return;
     const applyAspect = () => {
       if (image.naturalWidth && image.naturalHeight) {
         documentWall.style.setProperty("--doc-aspect-" + index, image.naturalWidth / image.naturalHeight);
@@ -239,7 +266,7 @@ function populateDocuments() {
     if (image.complete) applyAspect();
     else image.addEventListener("load", applyAspect, {once:true});
   });
-  const images = items.slice(0, 2).map(item => `<img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">`).join("");
+  const images = items.slice(0, 2).map(studyPreview).join("");
   document.querySelector(".tile-papers").innerHTML = images;
 }
 
@@ -271,7 +298,7 @@ function populateSkills() {
   tileTags.innerHTML = tileSkills.map(([text, color], i) =>
     tag(text, color + i % 3)).join("");
   document.querySelector("[data-skill-wall]").innerHTML = array(2, side => {
-    const tags = array(Math.max(192, skills.length), index => {
+    const tags = array(Math.max(72, skills.length), index => {
       const offset = index % skills.length;
       const [text, group] = skills[side ? skills.length - 1 - offset : offset];
       return tag(text, group + index % 3);
@@ -282,15 +309,34 @@ function populateSkills() {
   });
 }
 
+function stack(items) {
+  return `<ul class="stack" aria-label="Технологии">${items.map(item => "<li>" + escape(item) + "</li>").join("")}</ul>`;
+}
+
+function projectCard(project, index, featured = false) {
+  const links = (project.demo ? external(project.demo, "Демо", "pill") : "") +
+    (project.repository ? external(project.repository, "Код", "pill") : "");
+  const title = external(project.demo || project.repository, escape(project.name), "project-link")
+    || `<span class="project-link">${escape(project.name)}</span>`;
+  return `<li class="project-row">
+    ${featured ? `<div class="project-art art-${index}" aria-hidden="true">${array([15,3,23][index] || 0,
+      i => `<i style="--level:${(Math.sin(i * 5.37) + 1.3) * .32 + .15};--beat:-${i * 147}ms"></i>`)}</div>` : ""}
+    <div class="project-summary">
+      <small>${escape(project.category)}</small>
+      <h3>${title}</h3>
+      <p class="project-description">${escape(project.description)}</p>
+    </div>
+    <div class="project-bottom">${stack(project.stack)}
+      ${links ? `<div class="project-actions">${links}</div>` : ""}
+    </div>
+  </li>`;
+}
+
 function populateProjects() {
-  document.querySelector("[data-project-list]").innerHTML = profile.projects.map(project =>
-    `<li class="project-row">
-      <div class="project-summary"><h3>${external(project.demo, escape(project.name), "project-link", project.description)
-        || external(project.repository, escape(project.name), "project-link", project.description)
-        || `<span class="project-link" title="${escape(project.description)}">${escape(project.name)}</span>`}</h3><p class="project-description">${escape(project.description)}</p><div class="project-actions">${project.demo ? external(project.demo, "Демо", "pill") : ""}${project.repository ? external(project.repository, "Код", "pill") : ""}</div></div>
-      <ul class="stack" aria-label="Технологии">${project.stack.map(technology => "<li>" + escape(technology) + "</li>").join("")}</ul>
-    </li>`).join("");
-  document.querySelector(".tile-project-names").innerHTML = profile.projects.slice(0, 3)
+  const featured = profile.projects.filter(project => project.repository).slice(0, 3);
+  document.querySelector("[data-project-list]").innerHTML = featured.map((p,i) => projectCard(p,i,true)).join("");
+  document.querySelector("[data-count]").textContent = profile.projects.length;
+  document.querySelector(".tile-project-names").innerHTML = featured
     .map(project => "<span>" + escape(project.name) + "</span>").join("");
 }
 
@@ -302,6 +348,7 @@ function populateIdentity() {
   const firstName = nameParts.shift();
   document.querySelector("[data-name]").innerHTML = `<span>${escape(firstName)}</span>${nameParts.length ? `<span>${escape(nameParts.join(" "))}</span>` : ""}`;
   document.querySelector("[data-intro]").textContent = profile.intro;
+  document.querySelector("[data-city]").textContent = profile.city || "";
   document.querySelector("#intro-title").setAttribute("aria-label", (profile.fullName || profile.name) + " — резюме");
   document.title = profile.name + " — резюме";
   document.querySelector('meta[name="description"]').content = profile.name + ". " + profile.intro;
@@ -310,27 +357,32 @@ function populateIdentity() {
 function logo(team) {
   if (team.logo) return `<img src="${imageURL(team.logo)}" alt="" decoding="async">`;
   const mark = team.shortName || team.name;
-  const size = Math.min(28, 148 / Math.max(1, mark.length));
+  const size = Math.min(28, 170 / Math.max(1, mark.length));
   return `<span class="team-wordmark" style="--type-size:${size}cqi">${escape(mark)}</span>`;
 }
 
 function populateTeams() {
   const teams = profile.experience;
   if (!teams.length) return;
+  // Each company keeps a tappable target clear of the title on narrow screens.
   const positions = [
-    [69, 16, 1.15], [92, 28, .7], [19, 46, .72], [48, 40, 1.3],
-    [77, 47, .83], [7, 65, .55], [33, 67, 1.15], [86, 66, 1.3],
-    [60, 75, .6], [14, 88, .91], [47, 91, .72], [77, 93, .83],
+    // employer, x, y, width, tilt, x (portrait), y (portrait), width (portrait)
+    [0, 68, 15, 19, -10, 70, 10, 40],
+    [1, 21, 48, 23, -12, 27, 24, 40],
+    [2, 78, 71, 20,  11, 72, 49, 37],
+    [3, 49, 47, 17,   7, 26, 64, 34],
+    [4, 33, 80, 23,   9, 69, 84, 42],
+    [3, 89, 34, 11, -11, 75, 29, 23],
+    [2, 10, 76, 11,  12, 26, 43, 26],
+    [0, 56, 86, 13,  -9, 22, 87, 30],
+    [1, 69, 42, 13,  13, 76, 65, 27],
+    [4, 87, 89, 13,  -7, 12, 12, 26]
   ];
-  const directions = [-1, 1, -1, 1, 1, 1, -1, -1, -1, 1, 1, -1];
-  document.querySelector("[data-team-field]").innerHTML = positions.map(([x,y,size], i) => {
-    const teamIndex = i % teams.length;
+  document.querySelector("[data-team-field]").innerHTML = positions.map(([id,x,y,w,angle,px,py,pw], i) => {
+    const teamIndex = id % teams.length;
     const team = teams[teamIndex];
-    const direction = directions[i];
-    const driftX = direction * (7 + i * 5 % 11);
-    const driftY = -direction * (5 + i * 3 % 12);
-    const angle = direction * (7 + i * 7 % 25);
-    return `<div class="team-flight" style="--x:${x}%;--y:${y}%;--size:${size};--angle:${angle}deg;--dx:${driftX}vw;--dy:${driftY}vh;--speed:${9 + i * 7 % 13}s;--delay:-${i * 11 % 17}s">
+    const dir = i % 2 ? 1 : -1;
+    return `<div class="team-flight" style="--x:${x}%;--y:${y}%;--w:${w}vw;--px:${px}%;--py:${py}%;--pw:${pw}vw;--angle:${angle}deg;--dx:${dir * (1.3 + i % 3 * .25)}vw;--dy:${-dir * (2.2 + i % 3 * .3)}dvh;--speed:${7 + i * 7 % 9}s;--delay:-${i * 11 % 17}s">
       <button class="team-logo" type="button" data-team="${teamIndex}" ${i >= teams.length ? 'tabindex="-1"' : ""} aria-label="${escape(team.name)} — подробнее">${logo(team)}</button>
     </div>`;
   }).join("");
@@ -339,7 +391,6 @@ function populateTeams() {
 const contactMarks = {
   telegram: '<path fill="currentColor" d="M20.7 3.6 2.5 10.7c-1.25.5-1.24 1.2-.22 1.51l4.66 1.45 10.8-6.81c.51-.31.97-.14.58.2l-8.75 7.9-.32 4.81c.47 0 .67-.21.93-.47l2.23-2.17 4.63 3.43c.85.47 1.47.23 1.69-.8l3.03-14.31c.31-1.25-.47-1.81-1.06-1.84Z"/>',
   github: '<path fill="currentColor" d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54l-.01-2.1c-3.13.68-3.8-1.33-3.8-1.33-.5-1.3-1.24-1.64-1.24-1.64-1.02-.7.08-.69.08-.69 1.13.08 1.72 1.15 1.72 1.15 1 1.72 2.64 1.22 3.28.93.1-.73.4-1.22.72-1.5-2.5-.29-5.13-1.25-5.13-5.57 0-1.23.44-2.24 1.15-3.03-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.1 1.16a10.8 10.8 0 0 1 5.62 0c2.15-1.46 3.09-1.16 3.09-1.16.62 1.55.23 2.7.11 2.98.72.79 1.16 1.8 1.16 3.03 0 4.33-2.64 5.28-5.15 5.56.4.35.76 1.03.76 2.08l-.01 3.11c0 .3.2.65.77.54A11.25 11.25 0 0 0 12 .75Z"/>',
-  email: '<rect x="2.5" y="4.75" width="19" height="14.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m3.4 6.4 7.45 6.02a1.8 1.8 0 0 0 2.3 0L20.6 6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
 };
 
 function populateContacts() {
@@ -354,8 +405,7 @@ function populateContacts() {
 }
 
 function showDialog(kind, index, trigger) {
-  const returnToTeam = dialog.open && kind === "team-list" && detail?.kind === "team"
-    ? detail.index : null;
+  const previous = dialog.open && kind === detail?.kind + "-list" ? detail : null;
   const origin = kind === "document" && trigger?.classList.contains("doc-card")
     ? trigger.getBoundingClientRect() : undefined;
   if (!dialog.open) {
@@ -367,19 +417,32 @@ function showDialog(kind, index, trigger) {
   detail = {kind,index};
   dialog.dataset.kind = kind;
   const back = dialog.querySelector(".detail-back");
-  back.hidden = !listBehind && kind !== "team";
-  back.textContent = listBehind ? "← К списку" : "Все команды";
+  back.hidden = !listBehind && kind !== "team" && kind !== "document";
+  back.textContent = listBehind ? "← К списку" : kind === "document" ? "Всё образование" : "Все команды";
   switch (kind) {
     case "document-list": {
-      detailBody.innerHTML = `<h2 id="detail-title">Все документы</h2>
-        <div class="list-grid">${profile.documents.map((item, i) => `<button class="list-item" type="button" data-document="${i}"><img src="${imageURL(item.pages[0])}" alt=""><small>${escape(item.type)}${item.example ? " · Образец" : ""}</small><strong>${escape(item.title)}</strong></button>`).join("")}</div>
-        ${profile.documents.length ? "" : "<p>В архиве пока нет документов.</p>"}`;
+      detailBody.innerHTML = `<h2 id="detail-title">Образование</h2>
+        <div class="list-grid">${records.map((item, i) => `<button class="list-item" type="button" aria-label="${escape(item.title)} · ${escape(item.year)}" data-document="${i}">
+          ${studyPreview(item)}
+          <small>${escape(item.type)} · ${escape(item.year)}</small>
+          <strong>${escape(item.issuer || item.title)}</strong>${arrow}
+        </button>`).join("")}</div>`;
       break;
     }
     case "document": {
-      const item = profile.documents[index];
+      const item = records[index];
+      if (!item.pages) {
+        dialog.dataset.kind = "education";
+        detailBody.innerHTML = `<article class="study-detail">
+          <div class="document-sheet">${studyPreview(item)}</div>
+          <header><p class="team-period">${escape(item.type)} · ${escape(item.year)}</p>
+            <h2 id="detail-title">${escape(item.title)}</h2>
+            <h3>${escape(item.issuer)}</h3><p>${escape(item.description)}</p></header>
+        </article>`;
+        break;
+      }
       const multiple = item.pages.length > 1;
-      const captions = [item.type,item.issuer,item.year,item.example ? "Образец" : ""].filter(Boolean);
+      const captions = [item.type,item.issuer,item.year].filter(Boolean);
       detailBody.innerHTML = `<figure class="floating-document">
         <div class="document-flow" ${multiple ? 'data-multiple tabindex="0" role="group" aria-label="Страницы документа. Листайте свайпом или стрелками влево и вправо."' : ""}>
           <div class="document-sheets">${item.pages.map((url, page) =>
@@ -394,8 +457,15 @@ function showDialog(kind, index, trigger) {
       </figure>`;
       break;
     }
+    case "project-list": {
+      detailBody.innerHTML = `<h2 id="detail-title">Все проекты</h2>
+        <ul class="project-list archive">${profile.projects.map((p,i) => projectCard(p,i)).join("")}</ul>`;
+      break;
+    }
     case "skill-list": {
-      detailBody.innerHTML = `<h2 id="detail-title">Навыки</h2><div class="dialog-skills">
+      detailBody.innerHTML = `<h2 id="detail-title">Навыки</h2>
+        <p class="verified">Подтверждены на hh.ru · ${profile.verifiedSkills.map(escape).join(" и ")}</p>
+        <div class="dialog-skills">
         ${profile.skills.map((group,i) => "<div><h3>" + escape(group.title) + "</h3><p>" + group.items.map(skill => tag(skill,i)).join("") + "</p></div>").join("")}
       </div>`;
       break;
@@ -404,6 +474,7 @@ function showDialog(kind, index, trigger) {
       detailBody.innerHTML = `<h2 id="detail-title">Все команды</h2>
         <div class="team-list">${profile.experience.map((team, i) => `
           <button class="team-list-item" type="button" data-team="${i}">
+            <span class="row-logo" aria-hidden="true">${logo(team)}</span>
             <span class="team-period">${escape(team.period)}</span>
             <strong>${escape(team.name)}</strong>
             <span class="team-position">${escape(team.role || team.description)}</span>
@@ -427,12 +498,13 @@ function showDialog(kind, index, trigger) {
           ${photoSource ? `<figcaption>${photoSource}</figcaption>` : ""}
         </figure>` : ""}
         <div class="team-work">
+          ${team.tags?.length ? stack(team.tags) : ""}
           ${team.description ? `<p>${escape(team.description)}</p>` : ""}
           ${(team.positions || []).map(position =>
             `<section><h3>${escape(position.role)}</h3><p>${escape(position.description)}</p></section>`
           ).join("")}
-          ${team.work?.length ? `<section><h3>Чем занимался</h3><ul>${team.work.map(item => `<li>${escape(item)}</li>`).join("")}</ul></section>` : ""}
-          ${team.projects?.length ? `<section><h3>Проекты</h3><ul class="team-projects">${team.projects.map(project =>
+          ${team.work?.length ? `<section class="work-bullets"><ul>${team.work.map(item => `<li>${escape(item)}</li>`).join("")}</ul></section>` : ""}
+          ${team.projects?.length ? `<section><h3>Кружки</h3><ul class="team-projects">${team.projects.map(project =>
             `<li>${external(project.url, escape(project.name), "team-project-link") || `<strong>${escape(project.name)}</strong>`}
             ${project.description ? `<p>${escape(project.description)}</p>` : ""}</li>`
           ).join("")}</ul></section>` : ""}
@@ -455,7 +527,7 @@ function showDialog(kind, index, trigger) {
     ], {duration:375,easing:"cubic-bezier(.2,.73,.25,1)"});
   }
   dialog.querySelector("#detail-title").setAttribute("tabindex", "-1");
-  const previousRow = returnToTeam === null ? null : detailBody.querySelector(`[data-team="${returnToTeam}"]`);
+  const previousRow = previous && detailBody.querySelector(`[data-${previous.kind}="${previous.index}"]`);
   if (previousRow) previousRow.focus();
   else dialog.querySelector("#detail-title").focus({preventScroll:true});
 }
@@ -492,7 +564,7 @@ dialog.addEventListener("keydown", event => {
 });
 dialog.addEventListener("click", event => {
   if (event.target.closest(".detail-close")) dialog.close();
-  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.detail-bar")) dismissDetail();
+  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.study-detail,.detail-bar")) dismissDetail();
   else if (event.target === dialog) dialog.close();
 });
 dialog.addEventListener("cancel", event => {
@@ -521,10 +593,12 @@ document.addEventListener("click", event => {
   switch (button.dataset.action) {
     case "document-list":
     case "skill-list":
+    case "project-list":
     case "team-list": showDialog(button.dataset.action, null, button); break;
     case "detail-back":
       if (listBehind) showDialog(listBehind);
       else if (detail?.kind === "team") showDialog("team-list");
+      else if (detail?.kind === "document") showDialog("document-list");
       break;
   }
 });
