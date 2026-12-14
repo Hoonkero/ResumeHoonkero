@@ -1,5 +1,6 @@
 from html import escape
 import json
+from hashlib import sha256
 from pathlib import Path
 import re
 import shutil
@@ -96,6 +97,7 @@ def build_experience(output, teams):
 
 
 def write_pages(output, profile):
+    version = sha256(b"".join((output / name).read_bytes() for name in ("styles.css", "main.js", "resume-data.js"))).hexdigest()[:16]
     for page in PAGES:
         source = (SOURCE / page).read_text(encoding="utf-8")
         html = (source.replace("{{NAME}}", escape(profile["name"], quote=True))
@@ -103,6 +105,7 @@ def write_pages(output, profile):
                 .replace("{{INTRO}}", escape(profile["intro"]))
                 .replace("{{FIRST_ROLE}}", escape(next(iter(profile["roles"]), {"name": profile["name"]})["name"]))
                 .replace("{{PORTRAIT}}", quote(profile["portrait"])))
+        html = html.replace("styles.css\"", f"styles.css?v={version}\"").replace("main.js\"", f"main.js?v={version}\"")
         target = output / page
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html, encoding="utf-8")
@@ -121,11 +124,14 @@ def main():
             "documents": build_documents(output),
             "experience": build_experience(output, profile.get("experience", [])),
         }
-        write_pages(output, profile)
         (output / "resume-data.js").write_text(
             "export default " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n",
             encoding="utf-8",
         )
+        data_version = sha256((output / "resume-data.js").read_bytes()).hexdigest()[:16]
+        main_js = output / "main.js"
+        main_js.write_text(main_js.read_text(encoding="utf-8").replace('./resume-data.js"', f'./resume-data.js?v={data_version}"'), encoding="utf-8")
+        write_pages(output, profile)
         (output / ".nojekyll").touch()
         if destination.exists():
             shutil.rmtree(destination)
