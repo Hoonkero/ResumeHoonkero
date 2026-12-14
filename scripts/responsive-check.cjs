@@ -13,7 +13,7 @@ function measure() {
     const p = box(parent);
     let loss = 0;
     for (const el of parent.querySelectorAll(selector)) {
-      if (!el.offsetWidth) continue;
+      if (!el.offsetWidth || el.matches('.role-probe,.phrase-probe') || getComputedStyle(el).visibility === 'hidden') continue;
       const r = box(el);
       loss = Math.max(loss, r.right - p.right, p.left - r.left, r.bottom - p.bottom, p.top - r.top);
     }
@@ -70,7 +70,7 @@ async function run(browser) {
       if (id!=='home') await key('ArrowDown');
       await page.waitForSelector('#'+id+'.active');
       const capture = name => preview(page, width+'-'+name);
-      if (width===390 || width===1152 || ['home','projects','experience'].includes(id)) await capture(id);
+      if ((width===390 && id!=='documents') || width===1152 || ['home','projects','experience'].includes(id)) await capture(id);
       const action = '#'+id+' button[data-action]';
       if (await page.locator(action).count()===0) continue;
       await click(action);
@@ -96,8 +96,12 @@ async function run(browser) {
             if (width===390) console.log('PHOTO', i, await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]));
           }
           if (width===390 || (width===1152 && i===0) || (width===320 && i===3)) await capture(id+'-'+i);
-          await key('Escape');
-          await rows.first().waitFor();
+          if (i===0) await key('Escape'); else await click('.detail-back');
+          if (!(await rows.first().isVisible())) {
+            issues.push(['back',width,id,i]);
+            if(await page.locator('dialog[open]').count()) await click('.detail-close');
+            await click(action);
+          }
         }
       }
       await click('.detail-close');
