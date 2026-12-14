@@ -543,7 +543,7 @@ body:has(#details[open]) :is(.intro-wave,.doc-track,.skill-track,.team-flight){a
 
 /* Readable portfolio and experience layouts */
 .project-inner{gap:clamp(10px,2.4vh,30px);height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);align-content:center;padding-block:12px}
-.projects h2,.teams h2{font-size:clamp(32px,6vw,82px);line-height:1}
+.projects h2{font-size:clamp(32px,6vw,82px);line-height:1}
 .project-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0;overflow:auto;align-content:start;scrollbar-width:thin;padding:2px}
 .project-row{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;padding:clamp(12px,1.8vw,25px);border:1px solid var(--line);border-radius:16px;background:#281a3b;min-width:0}
 .project-summary{display:grid;gap:8px;width:100%}
@@ -552,16 +552,6 @@ body:has(#details[open]) :is(.intro-wave,.doc-track,.skill-track,.team-flight){a
 .project-actions{display:flex;flex-wrap:wrap;gap:8px}
 .project-actions .pill{min-height:32px;padding:4px 12px}
 .stack li{font-size:12px}
-.teams{display:flex;flex-direction:column;justify-content:center;gap:24px;padding:var(--gutter)}
-.teams .focus-gradient{display:none}
-.teams .team-copy{position:relative;inset:auto;order:-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0;width:100%;pointer-events:auto}
-.team-field{position:relative;inset:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-height:0;overflow:auto}
-.experience-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:12px;padding:clamp(14px,2.8vw,36px);border:1px solid var(--line);border-radius:18px;background:#2c1b40;color:var(--ink);min-width:0}
-.experience-card:hover{background:#3b2552;border-color:#c3a0e0}
-.experience-card strong{font-size:clamp(20px,3vw,40px);line-height:1.12;overflow-wrap:anywhere}
-.experience-logo img{height:42px;width:auto;max-width:180px;object-fit:contain;filter:brightness(0) invert(1)}
-.experience-label,.experience-role{color:#d8bdf5;font-size:clamp(12px,1.2vw,17px);font-weight:650}
-.experience-more{margin-top:auto;color:#e8c9ff;font-size:14px}
 .contact-copy strong{font-size:clamp(16px,2vw,29px);overflow-wrap:anywhere}
-@media(max-width:700px){.project-list,.team-field{grid-template-columns:1fr}.project-row{gap:8px;padding:12px}.teams{gap:12px}.teams .team-copy{flex-wrap:wrap}.experience-card{gap:8px}.experience-logo img{height:30px}}
-@media(max-height:530px){.project-row{padding:10px;gap:6px}.teams{padding:12px var(--gutter);gap:10px}.experience-card{padding:12px;gap:6px}}
+@media(max-width:700px){.project-list{grid-template-columns:1fr}.project-row{gap:8px;padding:12px}}
+@media(max-height:530px){.project-row{padding:10px;gap:6px}}
