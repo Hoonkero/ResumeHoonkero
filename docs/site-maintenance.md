@@ -22,6 +22,7 @@
 
 - `featuredSkills` — навыки, которые показываются на первой плитке.
 - `experience` — организации, должности, обязанности, проекты и ссылки. Логотипы хранятся в `content/logos/`, фотографии организаций — в `content/photos/`. В полях `logo` и `photo` указываются пути от папки `content/`, например `photos/organization.webp`.
+- Для каждой команды укажи должность в `role`, а период работы в `period`. Расположи записи от новых к старым. Если у организации нет логотипа, в анимации появится её короткое название из `shortName` или полное из `name`.
 - `contacts` — иконка, название, подпись и ссылка каждой карточки. Для почты используй адрес с `mailto:`.
 
 Портрет хранится в `src/assets/portrait.webp`. [Источник фото](https://shkola800.ru/about/komanda/administrativno-texnicheskij-personal/ivan-alekseevich-arxipov/)

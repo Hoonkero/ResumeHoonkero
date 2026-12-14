@@ -308,13 +308,15 @@ function populateIdentity() {
 }
 
 function logo(team) {
-  return team.logo ? `<img src="${imageURL(team.logo)}" alt="" decoding="async">` : escape(team.name);
+  if (team.logo) return `<img src="${imageURL(team.logo)}" alt="" decoding="async">`;
+  const mark = team.shortName || team.name;
+  const size = Math.min(28, 148 / Math.max(1, mark.length));
+  return `<span class="team-wordmark" style="--type-size:${size}cqi">${escape(mark)}</span>`;
 }
 
 function populateTeams() {
   const teams = profile.experience;
-  const withLogo = teams.flatMap((team,i) => team.logo ? [i] : []);
-  if (!withLogo.length) return;
+  if (!teams.length) return;
   const positions = [
     [69, 16, 1.15], [92, 28, .7], [19, 46, .72], [48, 40, 1.3],
     [77, 47, .83], [7, 65, .55], [33, 67, 1.15], [86, 66, 1.3],
@@ -322,14 +324,14 @@ function populateTeams() {
   ];
   const directions = [-1, 1, -1, 1, 1, 1, -1, -1, -1, 1, 1, -1];
   document.querySelector("[data-team-field]").innerHTML = positions.map(([x,y,size], i) => {
-    const teamIndex = withLogo[i % withLogo.length];
+    const teamIndex = i % teams.length;
     const team = teams[teamIndex];
     const direction = directions[i];
     const driftX = direction * (7 + i * 5 % 11);
     const driftY = -direction * (5 + i * 3 % 12);
     const angle = direction * (7 + i * 7 % 25);
     return `<div class="team-flight" style="--x:${x}%;--y:${y}%;--size:${size};--angle:${angle}deg;--dx:${driftX}vw;--dy:${driftY}vh;--speed:${9 + i * 7 % 13}s;--delay:-${i * 11 % 17}s">
-      <button class="team-logo" type="button" data-team="${teamIndex}" ${i >= withLogo.length ? 'tabindex="-1"' : ""} aria-label="${escape(team.name)} — подробнее">${logo(team)}</button>
+      <button class="team-logo" type="button" data-team="${teamIndex}" ${i >= teams.length ? 'tabindex="-1"' : ""} aria-label="${escape(team.name)} — подробнее">${logo(team)}</button>
     </div>`;
   }).join("");
 }
@@ -352,6 +354,8 @@ function populateContacts() {
 }
 
 function showDialog(kind, index, trigger) {
+  const returnToTeam = dialog.open && kind === "team-list" && detail?.kind === "team"
+    ? detail.index : null;
   const origin = kind === "document" && trigger?.classList.contains("doc-card")
     ? trigger.getBoundingClientRect() : undefined;
   if (!dialog.open) {
@@ -362,7 +366,9 @@ function showDialog(kind, index, trigger) {
   if (kind.endsWith("-list")) listBehind = undefined;
   detail = {kind,index};
   dialog.dataset.kind = kind;
-  dialog.querySelector(".detail-back").hidden = !listBehind;
+  const back = dialog.querySelector(".detail-back");
+  back.hidden = !listBehind && kind !== "team";
+  back.textContent = listBehind ? "← К списку" : "Все команды";
   switch (kind) {
     case "document-list": {
       detailBody.innerHTML = `<h2 id="detail-title">Все документы</h2>
@@ -396,7 +402,13 @@ function showDialog(kind, index, trigger) {
     }
     case "team-list": {
       detailBody.innerHTML = `<h2 id="detail-title">Все команды</h2>
-        <div class="list-grid">${profile.experience.map((team, i) => `<button class="team-list-item" type="button" data-team="${i}">${team.logo ? logo(team) : ""}<strong>${escape(team.name)}</strong><span>${escape(team.role || team.description)}</span></button>`).join("")}</div>
+        <div class="team-list">${profile.experience.map((team, i) => `
+          <button class="team-list-item" type="button" data-team="${i}">
+            <span class="team-period">${escape(team.period)}</span>
+            <strong>${escape(team.name)}</strong>
+            <span class="team-position">${escape(team.role || team.description)}</span>
+            ${arrow}
+          </button>`).join("")}</div>
         ${profile.experience.length ? "" : "<p>В списке пока нет команд.</p>"}`;
       break;
     }
@@ -406,6 +418,7 @@ function showDialog(kind, index, trigger) {
       const photoSource = team.photoSource && external(team.photoSource, "Источник фото", "photo-source");
       detailBody.innerHTML = `<article class="team-detail${team.photo ? " has-photo" : ""}">
         <header class="team-heading">
+          ${team.period ? `<p class="team-period">${escape(team.period)}</p>` : ""}
           ${team.role ? `<p class="team-role">${escape(team.role)}</p>` : ""}
           <h2 id="detail-title">${escape(team.name)}</h2>
         </header>
@@ -439,10 +452,12 @@ function showDialog(kind, index, trigger) {
     ], {duration:375,easing:"cubic-bezier(.2,.73,.25,1)"});
   }
   dialog.querySelector("#detail-title").setAttribute("tabindex", "-1");
-  dialog.querySelector("#detail-title").focus({preventScroll:true});
+  const previousRow = returnToTeam === null ? null : detailBody.querySelector(`[data-team="${returnToTeam}"]`);
+  if (previousRow) previousRow.focus();
+  else dialog.querySelector("#detail-title").focus({preventScroll:true});
 }
 
-function dismissDocument() {
+function dismissDetail() {
   if (listBehind) showDialog(listBehind);
   else dialog.close();
 }
@@ -474,13 +489,13 @@ dialog.addEventListener("keydown", event => {
 });
 dialog.addEventListener("click", event => {
   if (event.target.closest(".detail-close")) dialog.close();
-  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.detail-bar")) dismissDocument();
+  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.detail-bar")) dismissDetail();
   else if (event.target === dialog) dialog.close();
 });
 dialog.addEventListener("cancel", event => {
-  if (detail?.kind !== "document" || !listBehind) return;
+  if (!listBehind) return;
   event.preventDefault();
-  dismissDocument();
+  dismissDetail();
 });
 dialog.addEventListener("close", () => {
   detail = undefined;
@@ -504,7 +519,10 @@ document.addEventListener("click", event => {
     case "document-list":
     case "skill-list":
     case "team-list": showDialog(button.dataset.action, null, button); break;
-    case "detail-back": if (listBehind) showDialog(listBehind); break;
+    case "detail-back":
+      if (listBehind) showDialog(listBehind);
+      else if (detail?.kind === "team") showDialog("team-list");
+      break;
   }
 });
 
