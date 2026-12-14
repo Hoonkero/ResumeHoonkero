@@ -1,0 +1,21 @@
+name: Check published resume in Chrome
+
+on:
+  push:
+    branches: [qa/responsive]
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install browser driver
+        run: npm install --prefix scripts --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Check public pages, links and detail panels
+        run: node scripts/responsive-check.cjs
