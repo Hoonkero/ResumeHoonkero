@@ -188,7 +188,7 @@ function setRole(next, animate = true) {
 
 setInterval(() => {
   if (sceneIndex === 0 && !reducedMotion.matches && !document.hidden && !dialog.open) setRole(roleIndex + 1);
-}, 1450);
+}, 3800);
 
 const mosaic = document.querySelector(".mosaic");
 for (const tile of mosaic.querySelectorAll(".home-tile")) {
@@ -285,9 +285,9 @@ function populateSkills() {
 function populateProjects() {
   document.querySelector("[data-project-list]").innerHTML = profile.projects.map(project =>
     `<li class="project-row">
-      <h3>${external(project.demo, escape(project.name), "project-link", project.description)
+      <div class="project-summary"><h3>${external(project.demo, escape(project.name), "project-link", project.description)
         || external(project.repository, escape(project.name), "project-link", project.description)
-        || `<span class="project-link" title="${escape(project.description)}">${escape(project.name)}</span>`}</h3>
+        || `<span class="project-link" title="${escape(project.description)}">${escape(project.name)}</span>`}</h3><p class="project-description">${escape(project.description)}</p><div class="project-actions">${project.demo ? external(project.demo, "Демо", "pill") : ""}${project.repository ? external(project.repository, "Код", "pill") : ""}</div></div>
       <ul class="stack" aria-label="Технологии">${project.stack.map(technology => "<li>" + escape(technology) + "</li>").join("")}</ul>
     </li>`).join("");
   document.querySelector(".tile-project-names").innerHTML = profile.projects.slice(0, 3)
@@ -313,25 +313,14 @@ function logo(team) {
 
 function populateTeams() {
   const teams = profile.experience;
-  const withLogo = teams.flatMap((team,i) => team.logo ? [i] : []);
-  if (!withLogo.length) return;
-  const positions = [
-    [69, 16, 1.15], [92, 28, .7], [19, 46, .72], [48, 40, 1.3],
-    [77, 47, .83], [7, 65, .55], [33, 67, 1.15], [86, 66, 1.3],
-    [60, 75, .6], [14, 88, .91], [47, 91, .72], [77, 93, .83],
-  ];
-  const directions = [-1, 1, -1, 1, 1, 1, -1, -1, -1, 1, 1, -1];
-  document.querySelector("[data-team-field]").innerHTML = positions.map(([x,y,size], i) => {
-    const teamIndex = withLogo[i % withLogo.length];
-    const team = teams[teamIndex];
-    const direction = directions[i];
-    const driftX = direction * (7 + i * 5 % 11);
-    const driftY = -direction * (5 + i * 3 % 12);
-    const angle = direction * (7 + i * 7 % 25);
-    return `<div class="team-flight" style="--x:${x}%;--y:${y}%;--size:${size};--angle:${angle}deg;--dx:${driftX}vw;--dy:${driftY}vh;--speed:${9 + i * 7 % 13}s;--delay:-${i * 11 % 17}s">
-      <button class="team-logo" type="button" data-team="${teamIndex}" ${i >= withLogo.length ? 'tabindex="-1"' : ""} aria-label="${escape(team.name)} — подробнее">${logo(team)}</button>
-    </div>`;
-  }).join("");
+  document.querySelector("[data-team-field]").innerHTML = teams.map((team, i) =>
+    `<button class="experience-card" type="button" data-team="${i}">
+      ${team.logo ? '<span class="experience-logo">' + logo(team) + '</span>' : '<span class="experience-label">IT / Infrastructure</span>'}
+      <strong>${escape(team.name)}</strong>
+      <span class="experience-role">${escape(team.role || "")}</span>
+      <span class="experience-description">${escape(team.description || "")}</span>
+      <span class="experience-more">Подробнее →</span>
+    </button>`).join("");
 }
 
 const contactMarks = {
