@@ -7,7 +7,7 @@ const detailBody = dialog.querySelector("[data-detail-body]");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const colors = {violet:"#d3b1ff", lime:"#d3ecaa", blue:"#b1d8fb", peach:"#ffc6b9"};
 const assets = new URL("./", import.meta.url);
-const records = [...(profile.education || []), ...profile.documents];
+const records = profile.documents;
 let sceneIndex = 0;
 let wheelAt = -Infinity;
 let wheelDistance = 0;
@@ -204,7 +204,7 @@ setInterval(() => {
 }, 3800);
 
 const mosaic = document.querySelector(".mosaic");
-for (const tile of mosaic.querySelectorAll(".home-tile")) {
+for (const tile of mosaic.querySelectorAll(".home-tile:not(.tile-documents)")) {
   function followPointer(event) {
     if (event.pointerType === "touch" || reducedMotion.matches) return;
     const grid = mosaic.getBoundingClientRect();
@@ -222,33 +222,24 @@ for (const tile of mosaic.querySelectorAll(".home-tile")) {
   tile.addEventListener("pointercancel", () => tile.classList.remove("is-pointed"));
 }
 
-const studyIcons = {
-  book: '<path d="M3 5q5-2 9 2 4-4 9-2v14q-5-2-9 1-4-3-9-1zM12 7v13"/>',
-  board: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M9 21l3-4 3 4M7 9h10M7 12h6"/>',
-  code: '<path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>'
-};
-
-function studyPreview(item) {
-  if (item.pages) return `<img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">`;
-  return `<span class="study-preview" data-tone="${escape(item.color)}" aria-hidden="true">
-    <span class="study-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${studyIcons[item.icon] || studyIcons.book}</svg>${escape(item.year)}</span>
-    <strong>${escape(item.title)}</strong><span class="study-school">${escape(item.short)}</span>
-  </span>`;
+function documentPreview(item) {
+  return `<img src="${imageURL(item.pages[0])}" alt="" draggable="false" decoding="async">`;
 }
 
 const documentWall = document.querySelector("[data-document-wall]");
 function populateDocuments() {
   const items = records;
   if (!items.length) return;
-  const cardsPerRow = Math.max(13, Math.ceil(items.length / 6));
-  const stagger = items.length <= cardsPerRow;
+  const cardsPerRow = items.length < 14 ? Math.ceil(14 / items.length) * items.length : Math.max(14, Math.ceil(items.length / 6));
+  // A static wall should show different papers in neighbouring rows, too.
+  const rowOffset = items.length <= cardsPerRow ? Math.max(1, Math.floor((items.length - 1) / 2)) : cardsPerRow;
   const rowDelays = [8,31,25,48,12,57,37,64];
   documentWall.innerHTML = array(rowDelays.length, rowIndex => {
     const group = array(cardsPerRow, position => {
-      const index = (rowIndex * cardsPerRow + (stagger ? rowIndex : 0) + position) % items.length;
+      const index = (rowIndex * rowOffset + position) % items.length;
       const item = items[index];
       return `<button class="doc-card" type="button" tabindex="-1" aria-label="${escape(item.title)}" data-document="${index}" style="--doc-aspect:var(--doc-aspect-${index},1.47)">
-        ${studyPreview(item)}
+        ${documentPreview(item)}
       </button>`;
     });
     return `<div class="doc-row" style="--speed:${47 + rowIndex * 5}s;--delay:-${rowDelays[rowIndex]}s">
@@ -266,7 +257,7 @@ function populateDocuments() {
     if (image.complete) applyAspect();
     else image.addEventListener("load", applyAspect, {once:true});
   });
-  const images = items.slice(0, 2).map(studyPreview).join("");
+  const images = items.slice(0, 2).map(documentPreview).join("");
   document.querySelector(".tile-papers").innerHTML = images;
 }
 
@@ -416,35 +407,30 @@ function showDialog(kind, index, trigger) {
   if (kind.endsWith("-list")) listBehind = undefined;
   detail = {kind,index};
   dialog.dataset.kind = kind;
+  const nav = dialog.querySelector(".document-nav");
+  nav.hidden = kind !== "document" || records.length < 2;
+  if (!nav.hidden) nav.querySelector("span").textContent = (index + 1) + " / " + records.length;
   const back = dialog.querySelector(".detail-back");
   back.hidden = !listBehind && kind !== "team" && kind !== "document";
-  back.textContent = listBehind ? "← К списку" : kind === "document" ? "Всё образование" : "Все команды";
+  back.textContent = listBehind ? "← К списку" : kind === "document" ? "Все документы" : "Все команды";
   switch (kind) {
     case "document-list": {
-      detailBody.innerHTML = `<h2 id="detail-title">Образование</h2>
+      detailBody.innerHTML = `<h2 id="detail-title">Все документы</h2>
         <div class="list-grid">${records.map((item, i) => `<button class="list-item" type="button" aria-label="${escape(item.title)} · ${escape(item.year)}" data-document="${i}">
-          ${studyPreview(item)}
-          <small>${escape(item.type)} · ${escape(item.year)}</small>
-          <strong>${escape(item.issuer || item.title)}</strong>${arrow}
+          ${documentPreview(item)}
+          <small>${escape(item.type)} · <span>${escape(item.year)}</span></small>
+          <strong>${escape(item.title)}</strong>${arrow}
         </button>`).join("")}</div>`;
       break;
     }
     case "document": {
       const item = records[index];
-      if (!item.pages) {
-        dialog.dataset.kind = "education";
-        detailBody.innerHTML = `<article class="study-detail">
-          <div class="document-sheet">${studyPreview(item)}</div>
-          <header><p class="team-period">${escape(item.type)} · ${escape(item.year)}</p>
-            <h2 id="detail-title">${escape(item.title)}</h2>
-            <h3>${escape(item.issuer)}</h3><p>${escape(item.description)}</p></header>
-        </article>`;
-        break;
-      }
-      const multiple = item.pages.length > 1;
+      const multiple = item.pages.length > 2;
+      const spread = item.pages.length === 2;
       const captions = [item.type,item.issuer,item.year].filter(Boolean);
-      detailBody.innerHTML = `<figure class="floating-document">
-        <div class="document-flow" ${multiple ? 'data-multiple tabindex="0" role="group" aria-label="Страницы документа. Листайте свайпом или стрелками влево и вправо."' : ""}>
+      const ratio = documentWall.style.getPropertyValue("--doc-aspect-" + index) || 1;
+      detailBody.innerHTML = `<figure class="floating-document" style="--page-ratio:${ratio}">
+        <div class="document-flow" ${multiple ? 'data-multiple tabindex="0" role="group" aria-label="Страницы документа. Листайте свайпом или стрелками влево и вправо."' : spread ? "data-spread" : ""}>
           <div class="document-sheets">${item.pages.map((url, page) =>
             `<div class="document-sheet"><img src="${imageURL(url)}" alt="${escape(item.title)}${multiple ? " — страница " + (page + 1) : ""}" draggable="false"></div>`
           ).join("")}</div>
@@ -536,6 +522,12 @@ function showDialog(kind, index, trigger) {
   else dialog.querySelector("#detail-title").focus({preventScroll:true});
 }
 
+function stepDocument(step) {
+  const focus = document.activeElement;
+  showDialog("document", (detail.index + step + records.length) % records.length);
+  if (focus?.matches("[data-step]")) focus.focus({preventScroll:true});
+}
+
 function dismissDetail() {
   if (listBehind) showDialog(listBehind);
   else dialog.close();
@@ -565,15 +557,21 @@ dialog.addEventListener("keydown", event => {
   }
   if (detail?.kind !== "document" || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
   const flow = dialog.querySelector(".document-flow[data-multiple]");
-  if (!flow || flow.scrollWidth <= flow.clientWidth) return;
   event.preventDefault();
+  const step = event.key === "ArrowLeft" ? -1 : 1;
+  if (!flow || flow.scrollWidth <= flow.clientWidth) {
+    stepDocument(step);
+    return;
+  }
   const sheet = flow.querySelector(".document-sheet");
   const gap = parseFloat(getComputedStyle(sheet.parentElement).columnGap) || 0;
-  flow.scrollBy({left:(sheet.offsetWidth + gap) * (event.key === "ArrowLeft" ? -1 : 1),behavior:reducedMotion.matches ? "auto" : "smooth"});
+  flow.scrollBy({left:(sheet.offsetWidth + gap) * step,behavior:reducedMotion.matches ? "auto" : "smooth"});
 });
 dialog.addEventListener("click", event => {
-  if (event.target.closest(".detail-close")) dialog.close();
-  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.study-detail,.detail-bar")) dismissDetail();
+  const step = event.target.closest("[data-step]");
+  if (step && detail?.kind === "document") stepDocument(Number(step.dataset.step));
+  else if (event.target.closest(".detail-close")) dialog.close();
+  else if (detail?.kind === "document" && !event.target.closest(".document-sheet,.document-caption,.detail-bar")) dismissDetail();
   else if (event.target === dialog) dialog.close();
 });
 dialog.addEventListener("cancel", event => {

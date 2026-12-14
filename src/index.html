@@ -31,7 +31,7 @@
           <img src="./{{PORTRAIT}}" alt="{{FULL_NAME}}" width="1120" height="1120" fetchpriority="high" draggable="false">
           <figcaption data-name>{{NAME}}</figcaption>
         </figure>
-        <a class="tile tile-documents home-tile" href="#documents" draggable="false"><span class="tile-label">Образование</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-papers" aria-hidden="true"></span></a>
+        <a class="tile tile-documents home-tile" href="#documents" draggable="false"><span class="tile-label">Документы</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-papers" aria-hidden="true"></span></a>
         <a class="tile tile-skills home-tile" href="#skills" draggable="false"><span class="tile-label">Навыки</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-tags" aria-hidden="true"></span></a>
         <a class="tile tile-projects home-tile" href="#projects" draggable="false"><span class="tile-label">Проекты</span><span class="tile-arrow link-arrow" aria-hidden="true">→</span><span class="tile-project-names" aria-hidden="true"></span></a>
       </div>
@@ -41,8 +41,8 @@
       <div class="doc-wall" data-document-wall></div>
       <div class="focus-gradient" aria-hidden="true"></div>
       <div class="scene-copy documents-copy">
-        <h2 id="documents-title">Образование</h2>
-        <button class="pill" type="button" data-action="document-list">Всё образование <span class="link-arrow" aria-hidden="true">→</span></button>
+        <h2 id="documents-title">Дипломы и сертификаты</h2>
+        <button class="pill" type="button" data-action="document-list">Все документы <span class="link-arrow" aria-hidden="true">→</span></button>
       </div>
     </section>
 
@@ -86,7 +86,7 @@
           <span>Разделы сайта</span>
           <nav aria-label="Структура сайта">
             <a href="#home">Главная</a>
-            <a href="#documents">Образование</a>
+            <a href="#documents">Документы</a>
             <a href="#skills">Навыки</a>
             <a href="#projects">Проекты</a>
             <a href="#experience">Опыт работы</a>
@@ -101,6 +101,11 @@
     <div class="detail-shell">
       <div class="detail-bar">
         <button class="pill detail-back" type="button" data-action="detail-back" hidden>← К списку</button>
+        <div class="document-nav" role="group" aria-label="Листать документы" hidden>
+          <button type="button" aria-label="Предыдущий документ" data-step="-1">←</button>
+          <span aria-live="polite"></span>
+          <button type="button" aria-label="Следующий документ" data-step="1">→</button>
+        </div>
         <button class="detail-close" type="button" aria-label="Закрыть подробности"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
       </div>
       <div class="detail-body" data-detail-body></div>
