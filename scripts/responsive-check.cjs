@@ -1,7 +1,7 @@
-// Check the public build only. No account data or saved browser session is used.
+// Check either a local copy of the site or the public build. No account data or saved browser session is used.
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
-const site = 'https://hoonkero.github.io/ResumeHoonkero/';
+const site = process.env.PREVIEW_URL || 'https://hoonkero.github.io/ResumeHoonkero/';
 const sizes = [[320,568],[320,720],[360,640],[360,800],[375,667],[390,844],[414,896],[430,932],[540,720],[768,1024],[820,1180],[1024,768],[1280,720],[1366,768],[1440,900],[1710,809],[844,390],[667,375],[640,360],[896,414],[850,560],[900,600],[1024,600],[960,730],[768,740],[851,1100]];
 const issues = [];
 
@@ -25,7 +25,11 @@ function measure() {
   check(".tile-projects", ".tile-project-names span");
   check(".projects", ".project-inner, .project-link, .project-actions, .project-row");
   check(".contacts", ".contact-inner, .sitemap, .contact-card");
-  check(".skills", ".skills-copy, .skill-phrase");
+  check(".skills", ".skills-copy, #skills-title, #skills-title .skill-phrase-top>span, #skills-title .skill-phrase-bottom>span");
+  check(".tile-documents", ".study-mark,.study-preview strong");
+  for (const el of document.querySelectorAll('#skills-title .skill-phrase-top, #skills-title .skill-phrase-bottom')) {
+    if (el.scrollWidth>el.clientWidth+6) out.push(['skill text',el.scrollWidth-el.clientWidth]);
+  }
   check(".teams", ".team-copy, .team-logo img, .team-wordmark");
   const logos = [...document.querySelectorAll('.team-field button')].filter(el=>el.offsetWidth);
   for (const [i,el] of logos.entries()) {
@@ -70,7 +74,7 @@ async function run(browser) {
       if (id!=='home') await key('ArrowDown');
       await page.waitForSelector('#'+id+'.active');
       const capture = name => preview(page, width+'-'+name);
-      if ((width===390 && id!=='documents') || width===1152 || ['home','projects','experience'].includes(id)) await capture(id);
+      if (['home','skills'].includes(id) || (width===390 && id==='projects')) await capture(id);
       const action = '#'+id+' button[data-action]';
       if (await page.locator(action).count()===0) continue;
       await click(action);
@@ -80,7 +84,7 @@ async function run(browser) {
         if(over>1) issues.push([width,label,over]);
       };
       await checkDialog(id);
-      if(width===390) await capture(id+'-list');
+      if(width===390 && id==='experience') await capture(id+'-list');
       if(id==='projects') assert.equal(await page.locator('dialog .project-row').count(),11);
       if(id==='documents'||id==='experience') {
         const rows = page.locator('dialog '+(id==='documents'?'.list-item':'.team-list-item'));
@@ -95,8 +99,11 @@ async function run(browser) {
             assert.ok(await img.evaluate(el=>el.naturalWidth>0));
             if (width===390) console.log('PHOTO', i, await img.evaluate(el=>[el.naturalWidth,el.naturalHeight]));
           }
-          if (width===390 || (width===1152 && i===0) || (width===320 && i===3)) await capture(id+'-'+i);
-          if (i===0) await key('Escape'); else await click('.detail-back');
+          if(id==='experience' && ((width===390 && [0,3].includes(i)) || (width===844 && i===0))) {
+            await capture(id+'-'+i);
+            if(i===0) { await key('End');await page.waitForTimeout(380);await capture(id+'-end'); }
+          }
+          if (i!==1) await key('Escape'); else await click('.detail-back');
           if (!(await rows.first().isVisible())) {
             issues.push(['back',width,id,i]);
             if(await page.locator('dialog[open]').count()) await click('.detail-close');
@@ -109,6 +116,28 @@ async function run(browser) {
     }
     console.log('PANELS', width, 'OK');
   }
+  await page.setViewportSize({width:390,height:844});
+  await key('Home');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for(let i=0;i<4;i++){
+    const current=await page.locator('[data-role]').textContent();
+    await page.waitForFunction(role=>document.querySelector('[data-role]').textContent!==role,current);
+    await page.waitForTimeout(270);
+    const result = await page.evaluate(measure);
+    if(result.length) issues.push(['role',i,result]);
+    console.log('ROLE',i,JSON.stringify(result));
+    if(i===0) await preview(page,'390-role');
+  }
+  await page.mouse.wheel(0,200);
+  await page.waitForSelector('#documents.active');
+  await page.waitForTimeout(1050);
+  await page.locator('[data-action="document-list"]').click();
+  await key('Escape');
+  await page.waitForSelector('dialog',{state:'hidden'});
+  await key('End');
+  await page.waitForSelector('#contacts.active');
+  await page.locator('.sitemap a[href="#home"]').click();
+  await page.waitForSelector('#home.active');
   console.log('REPORT',JSON.stringify(issues));
   assert.equal(issues.length,0);
 }
