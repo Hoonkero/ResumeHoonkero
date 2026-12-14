@@ -486,6 +486,10 @@ function showDialog(kind, index, trigger) {
     case "team": {
       const team = profile.experience[index];
       const links = (team.links || []).map(link => external(link.url, escape(link.label), "pill")).join("");
+      const [width, height] = team.photoSize || [];
+      const sized = Number.isInteger(width) && width > 0 && Number.isInteger(height) && height > 0;
+      const dimensions = sized ? ` width="${width}" height="${height}"` : "";
+      const ratio = sized ? ` style="--photo-ratio:${width / height}"` : "";
       const photoSource = team.photoSource && external(team.photoSource, "Источник фото", "photo-source");
       detailBody.innerHTML = `<article class="team-detail${team.photo ? " has-photo" : ""}">
         <header class="team-heading">
@@ -493,8 +497,8 @@ function showDialog(kind, index, trigger) {
           ${team.role && !team.positions?.length ? `<p class="team-role">${escape(team.role)}</p>` : ""}
           <h2 id="detail-title">${escape(team.name)}</h2>
         </header>
-        ${team.photo ? `<figure class="team-photo">
-          <img src="${imageURL(team.photo)}" alt="${escape(team.photoAlt || team.name)}" draggable="false">
+        ${team.photo ? `<figure class="team-photo"${ratio}>
+          <img src="${imageURL(team.photo)}"${dimensions} alt="${escape(team.photoAlt || team.name)}" draggable="false">
           ${photoSource ? `<figcaption>${photoSource}</figcaption>` : ""}
         </figure>` : ""}
         <div class="team-work">
@@ -554,6 +558,11 @@ dialog.addEventListener("pointerout", event => {
   ["--pitch","--yaw","--roll"].forEach(property => sheet.style.removeProperty(property));
 });
 dialog.addEventListener("keydown", event => {
+  if (event.key === "Escape" && listBehind) {
+    event.preventDefault();
+    if (!event.repeat) dismissDetail();
+    return;
+  }
   if (detail?.kind !== "document" || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
   const flow = dialog.querySelector(".document-flow[data-multiple]");
   if (!flow || flow.scrollWidth <= flow.clientWidth) return;

@@ -275,6 +275,7 @@
       ],
       "logo": "logos/school800.svg",
       "photo": "photos/school800-avtozavod.webp",
+      "photoSize": [1025, 685],
       "photoAlt": "Вход в корпус «Автозавод» Школы 800",
       "photoSource": "https://shkola800.ru/about/korpus-avtozavod/",
       "links": [
@@ -314,6 +315,7 @@
       ],
       "logo": "logos/yandex-taxi.webp",
       "photo": "photos/yandex-taxi.webp",
+      "photoSize": [1200, 675],
       "photoSource": "https://yandex.ru/company/news/02-01-10-2024",
       "photoAlt": "Жёлтый автомобиль сервиса Яндекс Go Такси",
       "tags": [
@@ -336,6 +338,7 @@
       ],
       "logo": "logos/bravo.svg",
       "photo": "photos/bravo-nn.webp",
+      "photoSize": [900, 400],
       "photoAlt": "Выставочный зал при складе BRAVO в Нижнем Новгороде",
       "photoSource": "https://dveribravo.ru/kontakty/nn/sklad.html",
       "tags": [
@@ -358,6 +361,7 @@
       ],
       "logo": "logos/gazprom-nn.svg",
       "photo": "photos/gazprom-nn.webp",
+      "photoSize": [1680, 493],
       "photoAlt": "Специалисты газораспределительной компании за работой",
       "photoSource": "https://oblgaznnov.ru/",
       "tags": [
@@ -378,6 +382,7 @@
         "Сверял реализацию с макетами, исправлял ошибки и поддерживал действующие приложения."
       ],
       "photo": "photos/bogorodsk-pap.webp",
+      "photoSize": [1200, 814],
       "photoAlt": "Автобус из карточки Богородского ПАП в справочнике Bustime",
       "photoSource": "https://ru.busti.me/bogorodsk/company/302/",
       "tags": [
