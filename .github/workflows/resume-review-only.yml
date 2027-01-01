@@ -1,0 +1,133 @@
+name: Resume experience check (one-off)
+on:
+  push:
+    branches: [review/resume-school-check-20270101]
+    paths: [.github/workflows/resume-review-only.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm exact reviewed source and build
+        run: |
+          test "$(git rev-parse HEAD^)" = 0f46e3cdab24bd56b5ec2ef8c6755326eed4cfc9
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/resume-review-only.yml
+          test "$(git diff --name-only 3af859fa8afdd291782aa311a7f3b800a93cc35f HEAD^)" = "$(printf 'README.md\ncontent/profile.json')"
+          python3 scripts/build.py
+          node --input-type=module --check < dist/main.js
+      - name: Use preinstalled Chrome, no browser installation
+        run: |
+          command -v google-chrome || command -v google-chrome-stable
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/resume-test-deps" --no-save --ignore-scripts playwright-core@1.62.1
+      - name: Verify the usual entry point and responsive layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/resume-test-root" qa-result
+          ln -s "$GITHUB_WORKSPACE/dist" "$RUNNER_TEMP/resume-test-root/ResumeHoonkero"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/resume-test-root" > "$RUNNER_TEMP/resume-http.log" 2>&1 &
+          serverpid=$!
+          trap 'kill "$serverpid" 2>/dev/null || true' EXIT
+          for _ in {1..20}; do curl --fail --silent http://127.0.0.1:8765/ResumeHoonkero/ >/dev/null && break; sleep 1; done
+          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { chromium } = require(process.env.RUNNER_TEMP + '/resume-test-deps/node_modules/playwright-core');
+          (async () => {
+            const browser = await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
+            const base = 'http://127.0.0.1:8765/ResumeHoonkero/';
+            const results=[], failures=[];
+            for (const [width,height,mobile] of [[1363,936,false],[1280,720,false],[390,844,true],[320,568,true]]) {
+              const size = width+'x'+height;
+              const fail = (cond,msg) => {if(!cond) failures.push(size+': '+msg)};
+              const context = await browser.newContext({viewport:{width,height},deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile});
+              const page = await context.newPage();
+              const errors=[],bad=[];
+              page.on('pageerror',err=>errors.push(String(err)));
+              page.on('response',resp=>{if(resp.status()>=400)bad.push([resp.url(),resp.status()])});
+              const row={width,height,mobile,errors,bad};
+              try {
+                await page.goto(base+'#home',{waitUntil:'networkidle'});
+                await page.locator('body.ready').waitFor();
+                await page.evaluate(()=>document.fonts.ready);
+                row.home=await page.evaluate(()=>{
+                  const card=document.querySelector('.intro'), cr=card.getBoundingClientRect();
+                  const copy=card.querySelector('.intro-copy').getBoundingClientRect();
+                  const links=[...document.querySelectorAll('.intro-links a')].map(e=>{
+                    const r=e.getBoundingClientRect();
+                    return {text:e.textContent.trim(),inside:r.left>=cr.left-1&&r.right<=cr.right+1&&r.bottom<=cr.bottom+1};
+                  });
+                  return {role:document.querySelector('[data-role]').textContent,title:document.title,wall:document.querySelectorAll('.doc-wall img').length,covers:document.querySelectorAll('.tile-papers img').length,links,copyInside:copy.top>=cr.top-1&&copy.bottom<=cr.bottom+1,select:getComputedStyle(document.querySelector('[data-intro]')).userSelect,viewport:[innerWidth,innerHeight]};
+                });
+                await page.screenshot({path:'qa-result/home-'+size+'.png'});
+                fail(row.home.wall===0 && row.home.covers===2,'document wall eagerly created');
+                fail(row.home.links.length===3&&row.home.links.every(x=>x.inside),'home CTA does not fit');
+                fail(row.home.copyInside,'intro content clipped');
+                fail(row.home.select==='text','text not selectable');
+                fail(row.home.viewport[0]===width && row.home.viewport[1]===height,'wrong effective viewport');
+                await page.waitForTimeout(4100);
+                fail(await page.locator('[data-role]').textContent()===row.home.role,'primary role changed');
+                const go=async id=>{await page.goto(base+'#'+id);await page.waitForFunction(id=>Math.abs(document.getElementById(id).getBoundingClientRect().top)<2,id);};
+                await page.locator('.intro-links a[href="#projects"]').click();
+                await page.waitForURL('**/#projects');
+                await page.waitForFunction(()=>Math.abs(document.querySelector('#projects').getBoundingClientRect().top)<2);
+                row.projects=await page.evaluate(()=>{
+                  const scene=document.querySelector('#projects').getBoundingClientRect();
+                  const list=document.querySelector('.project-list').getBoundingClientRect();
+                  return {listInside:list.top>=scene.top-1&&list.bottom<=scene.bottom+1,descriptions:[...document.querySelectorAll('.projects .project-description')].map(e=>!!(e.offsetWidth&&e.offsetHeight)),actions:[...document.querySelectorAll('.project-actions a')].map(e=>({label:e.getAttribute('aria-label'),href:e.getAttribute('href'),inside:e.getBoundingClientRect().bottom<=scene.bottom+1}))};
+                });
+                await page.screenshot({path:'qa-result/projects-'+size+'.png'});
+                fail(row.projects.listInside,'project cards clipped');
+                fail(row.projects.descriptions.length===3&&row.projects.descriptions.every(Boolean),'project descriptions not visible');
+                fail(row.projects.actions.length===4&&row.projects.actions.every(x=>x.label&&x.inside),'project action clipped or missing label');
+                await page.locator('[data-action="project-list"]').click();
+                fail(await page.locator('#details .project-row').count()===11,'project archive count wrong');
+                await page.locator('.detail-close').click();
+                await go('experience');
+                await page.locator('[data-action="team-list"]').click();
+                fail(await page.locator('#details .team-list-item').count()===5,'experience count wrong');
+                fail((await page.locator('#details .team-list-item').first().textContent()).includes('Учитель информатики · инженерный опыт'),'school role not updated');
+                await page.locator('#details .team-list-item').first().click();
+                row.school=await page.locator('#details').innerText();
+                fail(row.school.includes('Выполненные инженерные задачи')&&row.school.includes('Разрабатывал интерфейсы')&&row.school.includes('Веду базовые и профильные группы')&&row.school.includes('С января 2026'),'school experience text wrong');
+                fail(!row.school.includes('совмещаю разработку')&&!row.school.includes('Разрабатываю интерфейсы'),'stale role claims');
+                await page.screenshot({path:'qa-result/school-'+size+'.png'});
+                await page.locator('.detail-close').click();
+                await go('documents');
+                fail(await page.locator('.doc-wall img').count()===224,'document wall did not initialize');
+                await page.locator('[data-action="document-list"]').click();
+                fail(await page.locator('#details [data-document]').count()===7,'document list count wrong');
+                await page.locator('.detail-close').click();
+                await go('contacts');
+                fail(await page.locator('[data-contacts] a').count()===2,'contact links count wrong');
+                await go('documents');
+                fail(await page.locator('.doc-wall img').count()===224,'document wall rebuilt');
+              } catch(err) {
+                failures.push(size+': '+String(err));
+                await page.screenshot({path:'qa-result/failure-'+size+'.png'}).catch(()=>{});
+              }
+              fail(!errors.length,'browser JavaScript error');
+              fail(!bad.length,'failed local resource');
+              results.push(row);
+              await context.close();
+            }
+            await browser.close();
+            fs.writeFileSync('qa-result/results.json',JSON.stringify({results,failures},null,2));
+            console.log(JSON.stringify({results,failures},null,2));
+            if(failures.length)process.exitCode=1;
+          })().catch(err=>{console.error(err);process.exitCode=1});
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resume-school-experience-check
+          path: qa-result
+          retention-days: 1
