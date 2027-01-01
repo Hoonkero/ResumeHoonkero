@@ -25,12 +25,13 @@ const imageURL = path => escape(resolveImage(path));
 const array = (count, callback) => Array.from({length:count}, (_, i) => callback(i)).join("");
 const arrow = '<span class="link-arrow" aria-hidden="true">→</span>';
 
-function external(url, text, className, description = "") {
+function external(url, text, className, description = "", accessibleName = "") {
   const href = safeLink(url);
   if (!href) return "";
   const target = ["http:","https:"].includes(href.protocol) ? ' target="_blank" rel="noopener noreferrer"' : "";
   const title = description ? ` title="${escape(description)}"` : "";
-  return `<a class="${className}" href="${escape(href.href)}"${target}${title}>${text}${arrow}</a>`;
+  const label = accessibleName ? ` aria-label="${escape(accessibleName)}"` : "";
+  return `<a class="${className}" href="${escape(href.href)}"${target}${title}${label}>${text}${arrow}</a>`;
 }
 
 function safeLink(url) {
@@ -52,6 +53,7 @@ function showScene(index, {instant = false, historyMode = "", focus = false} = {
   const next = Math.max(0, Math.min(scenes.length - 1, index));
   const moveFocus = focus || (next !== sceneIndex && scenes[sceneIndex].contains(document.activeElement));
   sceneIndex = next;
+  if (scenes[next].id === "documents") populateDocumentWall();
   scenes.forEach((scene, sceneNumber) => {
     const active = sceneNumber === next;
     scene.classList.toggle("active", active);
@@ -103,7 +105,8 @@ track.addEventListener("touchend", event => {
 track.addEventListener("touchcancel", () => { touchStart = null; }, {passive:true});
 
 document.addEventListener("keydown", event => {
-  if (dialog.open || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (dialog.open || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+  if (window.getSelection()?.isCollapsed === false) return;
   let target;
   if (["ArrowDown","PageDown"].includes(event.key)) target = sceneIndex + 1;
   if (["ArrowUp","PageUp"].includes(event.key)) target = sceneIndex - 1;
@@ -199,9 +202,7 @@ function setRole(next, animate = true) {
   );
 }
 
-setInterval(() => {
-  if (sceneIndex === 0 && !reducedMotion.matches && !document.hidden && !dialog.open) setRole(roleIndex + 1);
-}, 3800);
+// Главная должность не меняется автоматически; остальные направления остаются в навыках и опыте.
 
 const mosaic = document.querySelector(".mosaic");
 for (const tile of mosaic.querySelectorAll(".home-tile:not(.tile-documents)")) {
@@ -227,9 +228,14 @@ function documentPreview(item) {
 }
 
 const documentWall = document.querySelector("[data-document-wall]");
-function populateDocuments() {
+function populateDocumentCovers() {
+  const images = records.slice(0, 2).map(item => documentPreview(item)).join("");
+  document.querySelector(".tile-papers").innerHTML = images;
+}
+
+function populateDocumentWall() {
   const items = records;
-  if (!items.length) return;
+  if (!items.length || documentWall.childElementCount) return;
   const cardsPerRow = items.length < 14 ? Math.ceil(14 / items.length) * items.length : Math.max(14, Math.ceil(items.length / 6));
   // A static wall should show different papers in neighbouring rows, too.
   const rowOffset = items.length <= cardsPerRow ? Math.max(1, Math.floor((items.length - 1) / 2)) : cardsPerRow;
@@ -257,8 +263,6 @@ function populateDocuments() {
     if (image.complete) applyAspect();
     else image.addEventListener("load", applyAspect, {once:true});
   });
-  const images = items.slice(0, 2).map(documentPreview).join("");
-  document.querySelector(".tile-papers").innerHTML = images;
 }
 
 function tag(text, color) {
@@ -305,8 +309,8 @@ function stack(items) {
 }
 
 function projectCard(project, index, featured = false) {
-  const links = (project.demo ? external(project.demo, "Демо", "pill") : "") +
-    (project.repository ? external(project.repository, "Код", "pill") : "");
+  const links = (project.demo ? external(project.demo, "Демо", "pill", "", `Демо проекта ${project.name}`) : "") +
+    (project.repository ? external(project.repository, "Код", "pill", "", `Код проекта ${project.name}`) : "");
   const title = external(project.demo || project.repository, escape(project.name), "project-link")
     || `<span class="project-link">${escape(project.name)}</span>`;
   return `<li class="project-row">
@@ -457,7 +461,7 @@ function showDialog(kind, index, trigger) {
       break;
     }
     case "team-list": {
-      detailBody.innerHTML = `<h2 id="detail-title">Все команды</h2>
+      detailBody.innerHTML = `<h2 id="detail-title">Все места работы</h2>
         <div class="team-list">${profile.experience.map((team, i) => `
           <button class="team-list-item" type="button" data-team="${i}">
             <span class="row-logo" aria-hidden="true">${logo(team)}</span>
@@ -611,7 +615,7 @@ document.addEventListener("click", event => {
 });
 
 populateIdentity();
-populateDocuments();
+populateDocumentCovers();
 populateSkills();
 populateProjects();
 populateTeams();

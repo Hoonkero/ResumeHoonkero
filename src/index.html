@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100819">
   <meta name="description" content="{{NAME}}. {{INTRO}}">
-  <title>{{NAME}} — резюме</title>
+  <title>{{NAME}} — {{FIRST_ROLE}}</title>
   <link rel="icon" href="./assets/favicon.png" type="image/png">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./main.js"></script>
@@ -18,10 +18,11 @@
         <div class="intro home-tile">
           <div class="intro-wave" aria-hidden="true"></div>
           <div class="intro-copy">
-            <h1 id="intro-title" aria-label="{{FULL_NAME}} — резюме"><span class="intro-prefix">Я —</span><span class="role"><span data-role>{{FIRST_ROLE}}</span></span></h1>
+            <h1 id="intro-title" aria-label="{{FULL_NAME}} — {{FIRST_ROLE}}"><span class="intro-prefix">Я —</span><span class="role"><span data-role>{{FIRST_ROLE}}</span></span></h1>
             <p data-intro>{{INTRO}}</p>
             <nav class="intro-links" aria-label="Быстрые ссылки">
-              <a class="pill" href="#experience">Опыт работы <span class="link-arrow" aria-hidden="true">→</span></a>
+              <a class="pill" href="#projects">Проекты <span class="link-arrow" aria-hidden="true">→</span></a>
+              <a class="pill" href="#experience">Опыт <span class="link-arrow" aria-hidden="true">→</span></a>
               <a class="pill" href="#contacts">Связаться <span class="link-arrow" aria-hidden="true">→</span></a>
               <span class="city" data-city></span>
             </nav>
@@ -73,8 +74,8 @@
       <div class="team-field" data-team-field></div>
       <div class="focus-gradient" aria-hidden="true"></div>
       <div class="scene-copy team-copy">
-        <h2 id="teams-title">Команды</h2>
-        <button class="pill" type="button" data-action="team-list">Все команды <span class="link-arrow" aria-hidden="true">→</span></button>
+        <h2 id="teams-title" aria-label="Опыт работы">Опыт</h2>
+        <button class="pill" type="button" data-action="team-list">Все места работы <span class="link-arrow" aria-hidden="true">→</span></button>
       </div>
     </section>
 
